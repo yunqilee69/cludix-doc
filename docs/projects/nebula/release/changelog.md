@@ -13,6 +13,8 @@ format: md
 
 ### Added
 
+- `nebula-storage`：**正式文件支持业务主体归属、原子变更和秒传预检**。`sourceId` 改为业务主体 ID（客户、知识库、合同等），不再从当前用户或当前租户推导；租户边界仍由租户上下文处理。新增 `IStorageService#applyFileChanges`，一次事务内转正新增临时文件并释放旧正式文件，可选择写入 `sourceEntity/sourceId/sourceType`，或不写归属而只返回 `fileId`。新增 `prepareInstantUpload`：前端提交 MD5、大小和文件名，命中已有正式内容时直接返回已完成的临时任务，不接收文件字节，也不提前生成正式文件。上传接口继续直接返回 `UploadTaskDetailDto`。补充按 `taskId`、`fileId` 的批量查询。绑定不再校验上传人。
+
 - `nebula-auth` / `web` / `docs`：**登录页页脚支持租户级配置**。`auth_tenant.branding_json` 新增 `footerCopyright`、`footerIcp`、`footerContactEmail`、`footerContactPhone`、`footerWebsite` 五个字段，随公开品牌接口 `/api/frontend/init` 下发；租户资料里的 `contactEmail` / `contactPhone` / `website` / `address` 等私有字段仍不对外，只有这五项显式配置的页脚内容会公开。「高级配置 → 企业信息」在「品牌资料」之后新增「登录页页脚」分组，可维护版权文案、备案号、页脚联系邮箱/电话与官网，清空即删除对应项；官网必须是 `http(s)` 绝对地址。登录页页脚按配置渲染可点击链接（备案号跳工信部、邮箱 `mailto:`、电话 `tel:`、官网新窗口），未配置版权时回落到 `© 年份 企业名称`；无 DDL 变更。
 
 - `nebula-storage` / `nebula-param` / `web` / `docs/sql`：**存储配置有了在线入口，并且默认行为改为「跟随 application.yml」**。此前存储后端只能改 `application.yml` 重启，或去参数管理页把 `storage.backend.*` 当普通字符串改；更隐蔽的问题是参数中心这组参数的默认值是 `filesystem`，建租户时会被物化成行，于是把 `application.yml` 里的 `content.type`（默认 `db`）静默覆盖掉——页面显示一套、实际写入另一套。

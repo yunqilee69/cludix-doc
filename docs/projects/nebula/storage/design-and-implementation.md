@@ -169,9 +169,9 @@ storage 模块最关键的实现设计，是把上传拆成两个阶段。
 `StorageServiceImpl#bindUploadTasks`（批量，业务保存流程实际调用的入口）的核心逻辑是：
 
 1. 归一化并去重 `taskIds`（保持入参顺序，超过 10 个抛 `24030`）
-2. 按 `sourceScope` 派生 `sourceId`（`USER → operatorUserId`、`TENANT → tenantId`），命令里没有 `sourceId` 字段
+2. 使用业务服务传入的 `sourceEntity/sourceId`；`sourceId` 是业务主体 ID，不从用户或租户推导
 3. 逐个 `taskId` 判定幂等：先查正式文件——命中且 `(sourceEntity, sourceId, sourceType)` 一致则返回既有 `fileId`；三元组不一致抛 `24003`
-4. 未命中才读取上传任务，确认状态为 `COMPLETED` 且上传人与操作人一致（否则 `24029`）
+4. 未命中才读取上传任务，只确认状态为 `COMPLETED`；不校验上传人
 5. 按 `fileHash + fileSize` 查询是否已有可复用正式文件
 6. 若可复用，则复用已有 `storageKey`
 7. 若不可复用，则将 temp 内容 promote 到 formal 区

@@ -146,17 +146,20 @@ bind 是 storage 模块里最关键的业务动作。
 
 绑定要求业务方提供：
 
-- `sourceScope`：`USER` / `TENANT`，决定 `sourceId` 从哪个上下文派生
-- `sourceEntity`：文件属于哪个业务对象类型，例如 `contract`、`notice`、`user-profile`
-- `sourceType`（可选，默认 `default`）：资源位或来源分组，例如 `avatar`、`logo`、`favicon`
-- `taskIds`：待绑定的上传任务 ID 列表
+- `sourceEntity`：业务主体类型，例如 `customer`、`knowledge-base`、`contract`
+- `sourceId`：业务主体 ID。它不是租户 ID，租户边界由租户上下文自动处理
+- `sourceType`（可选，默认 `default`）：主体下的资源位或附件分组
+- `taskIds`：待转正的上传任务 ID 列表
 
-`sourceId` **由服务端派生，不接受客户端传入**：
+`sourceId` 由业务服务在确认主体后传入存储命令，不从当前用户或当前租户推导，也不由浏览器直接决定。绑定不再校验上传人；任务状态为 `COMPLETED` 即可转正，`uploadUserId` 只保留为实际上传人记录。
 
-- `sourceScope=USER` → `sourceId = 当前操作人`；
-- `sourceScope=TENANT` → `sourceId = 当前租户`。
+需要同时新增和删除时调用 `IStorageService#applyFileChanges`。它在一个事务内先转正 `additions`，再释放 `removedFileIds`：
 
-内部命令 `BindUploadTasksCommand` 从契约上不含 `sourceId` 字段，请求体里额外传 `sourceId` 会被忽略——伪造归属在契约层面就不成立。
+- 传入成对的 `sourceEntity/sourceId` 时，新文件写入该业务主体，待删除文件也必须属于该主体；
+- 两者都为空时，只创建正式文件并返回 `fileId`，业务表自行保存该 ID；
+- 返回新增文件详情、下载地址和逐条删除结果，任一失败全部回滚。
+
+上传前可调用 `prepareInstantUpload` 提交文件名、大小和前端计算的 MD5。只有正式区已有相同内容时才返回一个已完成的临时任务；未命中返回空，客户端继续普通上传。秒传不提前创建正式文件，业务保存时仍调用 `applyFileChanges`。
 
 ### 5.3 批量绑定语义
 
@@ -174,7 +177,6 @@ bind 是 storage 模块里最关键的业务动作。
 | 该 `taskId` 已有正式文件，且 `(sourceEntity, sourceId, sourceType)` 一致 | 直接返回**既有 `fileId`**（重试幂等，不会因为任务行已被清理而报「上传任务不存在」） |
 | 该 `taskId` 已有正式文件，但 source 三元组不一致 | 抛 `UPLOAD_TASK_ALREADY_BOUND`（`24003`）——改绑会被拒绝，不会静默返回旧文件 |
 | 该 `taskId` 未绑定，但任务不存在 | 抛 `UPLOAD_TASK_NOT_FOUND`（`24001`） |
-| 任务的上传人与 `operatorUserId` 不一致 | 抛 `UPLOAD_TASK_UPLOADER_MISMATCH`（`24029`）；历史任务未记上传人时不拦截 |
 | 批量接口签名不通过 | 抛 `INTERNAL_SIGNATURE_INVALID`（`24028`，响应不含密钥与期望值） |
 
 绑定成功后上传任务行、分片记录和临时内容继续保留，在保留期到期或显式删除任务时清理。这正是「必须先查正式文件」的原因：任务可能已被清理，但正式文件仍需支持幂等重试。并发双请求仍可能落两条正式文件（本次不补 `(tenant_id, upload_task_id)` 唯一索引，按已知残余风险接受），常规重试由幂等语义吸收。
