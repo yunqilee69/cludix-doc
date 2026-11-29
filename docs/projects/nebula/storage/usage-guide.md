@@ -277,11 +277,11 @@ await saveKnowledgeBase({
 
 个人资料和企业品牌仍使用既有的 `uploadTaskIds`：头像是 `{"avatar":["<taskId>"]}`，企业资料是 `logo` / `favicon` / `login-background`。这两个接口由 `ProfileAssetBinder` 校验资源位后，再调用带归属的 `applyFileChanges`。新业务不要再复制这套 Map，直接提交 `additions` 和 `removedFileIds`。
 
-### 5.2 上传、分片和秒传
+### 5.2 上传和分片
 
 普通附件：
 
-1. 前端选择文件，或先按下面的秒传接口预检。
+1. 前端选择文件。
 2. 调用 `POST /api/storage/upload`。
 3. 响应直接是 `UploadTaskDetailDto`，页面保存 `task.id`。
 4. 业务保存时只提交 `taskId` 和 `removedFileIds`。
@@ -293,14 +293,7 @@ await saveKnowledgeBase({
 3. `POST /api/storage/upload-tasks/{taskId}/complete` 合并并补齐 MIME。
 4. 保存时同样只提交这个 `taskId`。
 
-秒传在真正上传前调用：
-
-```text
-POST /api/storage/uploads/instant
-{ "fileName": "a.pdf", "fileSize": 1024, "fileHash": "<md5>" }
-```
-
-命中时响应就是一个已完成的临时任务，页面直接使用它的 `taskId`。未命中时响应数据为空，继续普通上传或分片上传。秒传不接收文件字节，也不提前生成正式文件。
+没有上传前按哈希跳过传输的接口。相同内容只在转正时复用已有正式存储位置，调用方仍要先把字节传到临时区。
 
 ### 5.3 后端接收和保存
 
@@ -593,7 +586,7 @@ public class ContractStoragePermissionChecker implements StoragePermissionChecke
 
 ## 10. 小结
 
-- 上传、分片和秒传都只返回临时任务。
+- 上传和分片都只返回临时任务。
 - 业务保存时调用一次 `applyFileChanges`，同时完成新增转正和旧文件删除。
 - 多附件把关系写入 `sourceEntity/sourceId/sourceType`；单字段引用则保存返回的 `fileId`。
 - 查询用 `getStorageFile`、`listStorageFilesByIds` 或 `listStorageFiles`；服务端读取字节用 `openFileContent` / `openUploadTaskContent`，并关闭流。

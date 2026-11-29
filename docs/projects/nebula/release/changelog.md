@@ -13,7 +13,7 @@ format: md
 
 ### Added
 
-- `nebula-storage`：**正式文件支持业务主体归属、原子变更和秒传预检**。`sourceId` 改为业务主体 ID（客户、知识库、合同等），不再从当前用户或当前租户推导；租户边界仍由租户上下文处理。新增 `IStorageService#applyFileChanges`，一次事务内转正新增临时文件并释放旧正式文件，可选择写入 `sourceEntity/sourceId/sourceType`，或不写归属而只返回 `fileId`。新增 `prepareInstantUpload`：前端提交 MD5、大小和文件名，命中已有正式内容时直接返回已完成的临时任务，不接收文件字节，也不提前生成正式文件。上传接口继续直接返回 `UploadTaskDetailDto`。补充按 `taskId`、`fileId` 的批量查询。绑定不再校验上传人。
+- `nebula-storage`：**正式文件支持业务主体归属和原子变更**。`sourceId` 改为业务主体 ID（客户、知识库、合同等），不再从当前用户或当前租户推导；租户边界仍由租户上下文处理。新增 `IStorageService#applyFileChanges`，一次事务内转正新增临时文件并释放旧正式文件，可选择写入 `sourceEntity/sourceId/sourceType`，或不写归属而只返回 `fileId`。不写归属时，`source_entity` 与 `source_id` 落占位值 `__unbound__`，按主体查询和释放都不会把它当成业务归属。上传接口继续直接返回 `UploadTaskDetailDto`。补充按 `taskId`、`fileId` 的批量查询。绑定不再校验上传人。不做上传前按哈希跳过传输的秒传。
 
 - `nebula-auth` / `web` / `docs`：**登录页页脚支持租户级配置**。`auth_tenant.branding_json` 新增 `footerCopyright`、`footerIcp`、`footerContactEmail`、`footerContactPhone`、`footerWebsite` 五个字段，随公开品牌接口 `/api/frontend/init` 下发；租户资料里的 `contactEmail` / `contactPhone` / `website` / `address` 等私有字段仍不对外，只有这五项显式配置的页脚内容会公开。「高级配置 → 企业信息」在「品牌资料」之后新增「登录页页脚」分组，可维护版权文案、备案号、页脚联系邮箱/电话与官网，清空即删除对应项；官网必须是 `http(s)` 绝对地址。登录页页脚按配置渲染可点击链接（备案号跳工信部、邮箱 `mailto:`、电话 `tel:`、官网新窗口），未配置版权时回落到 `© 年份 企业名称`；无 DDL 变更。
 
@@ -37,7 +37,16 @@ format: md
   - 顺带修复：`ConfigurableStorageContentRepository` 的按租户缓存用 `TenantIdResolver.resolve()` 结果作 key，解析为 `null` 时会抛 NPE，现回退到既有的空串键。
 - `nebula-notify` / `web` / `docs/sql`：**通知记录支持批量删除**。此前通知记录页只能看不能清，投递日志会无限堆积。新增 `DELETE /api/notify/records/batch`（请求体 `{"ids": [...]}`，返回**实际删除条数**，不是提交条数——勾选后记录可能已被其他管理员删掉）、服务方法 `INotifyService#removeNotifyRecords`（local + remote 双实现）、前端 `notifyService.deleteNotifyRecords`，列表加勾选列与「批量删除」按钮（`Popconfirm` 二次确认，按 1~N 条如实回执）。删除范围是「记录 + 该记录下的逐设备推送明细」（`sys_notify_push_record_detail` 只按 `record_id` 关联、无外键，必须级联清理否则留孤儿行）；**已投递的站内信不随记录删除**——那是接收人收件箱里的消息，不属排障日志。新增按钮权限码 `NOTIFY_RECORD_DELETE`（菜单「通知记录」），`init/02-init-data.sql` 与 `unreleased/03-notify-record-delete-button.sql` 均已补登记并给 `ADMIN` 授权；无 DDL 变更。
 - `nebula-storage` / `docs`：腾讯云 COS 新增 `endpoint` 配置（env `NEBULA_STORAGE_TENCENT_COS_ENDPOINT`，租户级复用 `storage.backend.endpoint`）；留空仍按 region 推导官方域名，非空时正式区读写与预签名直链统一走该自定义域名，`region` 仍必填；上传与分片只写本地临时区不受影响；无 DDL、无前端改动。
-- `nebula-storage` / `web` / `docs`：**临时上传任务管理生命周期已确认**。绑定成功后保留上传任务、分片记录和 temp 内容，并把任务 `updateTime` 更新为新的保留期基线；不再发布 `StorageUploadTaskBoundEvent`，也不再由绑定处理器立即清理。`storage.upload.task.cleanup` 后续扫描过期的 `COMPLETED` 任务，删除 temp 主内容、分片内容及任务/分片元数据；管理页面支持查看任务元数据并手动删除临时任务，但删除永远不触碰 `storage_file` 或正式文件内容。绑定阶段已有的正式内容复用不等于“秒传”，上传前按哈希跳过传输仍是未来范围。
+- `nebula-storage` / `web` / `docs`：**临时上传任务管理生命周期已确认**。绑定成功后保留上传任务、分片记录和 temp 内容，并把任务 `updateTime` 更新为新的保留期基线；不再发布 `StorageUploadTaskBoundEvent`，也不再由绑定处理器立即清理。`storage.upload.task.cleanup` 后续扫描过期的 `COMPLETED` 任务，删除 temp 主内容、分片内容及任务/分片元数据；管理页面支持查看任务元数据并手动删除临时任务，但删除永远不触碰 `storage_file` 或正式文件内容。转正阶段已有的正式内容复用不等于上传前跳过传输；后者已明确不做。
+
+### Fixed
+
+- `nebula-storage`：**收紧临时任务、内容复用和下载边界**。
+  - 上传失败用独立事务把任务标成 `FAILED`，外层回滚不会抹掉这个状态。临时任务清理除了过期的 `COMPLETED`，也清理长时间停在 `INIT`、`UPLOADING`、`FAILED` 的任务。
+  - 转正前按 `fileHash + fileSize` 锁定一条可复用正式文件（`FOR UPDATE LIMIT 1`）。`storage_file` 增加唯一索引 `(tenant_id, upload_task_id)`，同一上传任务不会并发落成两条正式文件。存量库见 `docs/sql/unreleased/{mysql,postgresql}/11-storage-file-upload-task-unique.sql`，执行前需确认没有重复行。
+  - 签名下载次数不再因缓存未命中从 0 重新计数，达到上限后继续拒绝，不再把已耗尽的计数清掉。计数仍是进程内的，多实例之间不共享。
+  - 文件系统存储键必须落在配置的根目录内；带其它租户前缀、`..`、反斜杠或空字符的键会被拒绝。代理下载和内部品牌资源下载共用同一套文件名响应头。
+  - 浏览器直接预览只放行可安全内联的类型，其余类型改为下载。
 
 ### Changed
 
@@ -56,8 +65,8 @@ format: md
 - `nebula-storage` / `nebula-auth` / `web` / `mobile` / `packages/client-sdk`：**文件绑定重构——绑定只在后端业务保存流程内完成（破坏性变更）**。此前文件绑定是「上传成功后前端立刻二次调用」的独立步骤，正确性依赖前端时序：会在业务保存成功之前就产生正式文件，且缺幂等、缺归属校验。本次改为：
   - **删除公共端点 `POST /api/storage/upload-tasks/{taskId}/bind`**，同时删除 `StorageFeignClient` 中 `POST /files/by-source` 的声明（服务端从未实现该端点，remote 模式调用是 latent 404，按「删声明不补实现」处理）。`/api/storage/**` 其余接口不变。
   - 业务保存接口改用 `uploadTaskIds`：`PUT /api/auth/profile` 收 `{"uploadTaskIds":{"avatar":["<taskId>"]}}`（唯一合法 key 为 `avatar`，且必须恰好 1 个）；`PUT /api/auth/tenant/profile` 收 `logo` / `favicon` / `login-background` 三个资源位（各恰好 1 个）。绑定与用户/租户资料保存在同一事务内，绑定失败整单回滚；多值或未知资源位分别返回 `10033`（个人）/ `19024`（租户）。不传 `uploadTaskIds` 时行为与改造前完全一致。
-  - 归属由服务端派生，客户端不可传入：`sourceScope=USER` → `sourceId=当前用户`，`TENANT` → `sourceId=当前租户`；内部命令 `BindUploadTasksCommand` 从契约上不含 `sourceId` 字段。批量绑定走新内部端点 `POST /api/storage-internal/upload-tasks/bind`（服务间 HMAC 签名认证、不登记网关路由、不使用用户权限码），一次最多 10 个 `taskId`，返回顺序与入参一致，整批同一事务；幂等键为 `taskId`（重复绑定返回原 `fileId`，改归属 `24003`，上传人不符 `24029`，超上限 `24030`），失败不再把任务置 `FAILED`、可重试。
-  - `getStorageFileBySource` 在同一归属存在多条正式文件时不再抛 `IllegalStateException`（违反异常规范），改为返回最新一条（`create_time DESC, id DESC`）。
+  - 归属由调用的业务服务传入：`applyFileChanges(sourceEntity, sourceId, additions, removedFileIds)` 写入该主体，待删文件也必须属于该主体；两个归属参数都为空时只返回 `fileId`，记录上写占位值 `__unbound__`。服务间走 `POST /api/storage-internal/files/changes`（HMAC 签名、不登记网关路由、不使用用户权限码）。一次最多 10 个新增，返回顺序与入参一致，整批同一事务；幂等键为 `taskId`（重复转正返回原 `fileId`，改归属 `24003`，超上限 `24030`），失败不再把任务置 `FAILED`、可重试。不校验上传人。
+  - 按归属查询改为 `listStorageFiles`，返回该主体下的正式文件列表（`create_time DESC, id DESC`）。同一资源位可以有多条，需要当前一条时取列表首项；不再提供只返回单条、多条就抛异常的查询。
   - 前端 / 移动端 / 共享包移除 bind 能力：`web/src/api/storage.ts`、`web/src/types/storage.ts`、`mobile/src/storage/upload-service.ts`、`packages/client-sdk` 中的 `bindUploadTask` 与 `BindUploadTaskReq` 全部删除；`ne-upload` 组件改为「上传后返回 `taskId` + 本地预览，业务保存时提交 `uploadTaskIds`」。
   - **升级注意事项**：仓库内调用方已全部改造；仓库外自研前端、脚本或第三方集成若仍在调 `POST /api/storage/upload-tasks/{taskId}/bind`，**会直接 404**，必须改为在业务保存接口提交 `uploadTaskIds`（已确认仓库外无调用方，因此不做 deprecated 过渡）。remote 模式下「绑定成功但业务保存失败」会遗留无人引用的正式文件（local 模式同事务无此问题），属已知残余风险，靠上传临时区保留期与运维核对处理。
 - `web` / `nebula-auth`：**企业 OAuth2 配置从「看起来能配」变成「配了就生效」**。此前企业设置里的第三方登录表单只有 Provider/渠道必填，Client ID、Secret、回调地址等真正必需的字段既无必填标识也无用途说明；`TenantOAuth2ProviderConfigResolver` 在单租户下直接返回 `null`，界面保存的凭据从未被读取；`frontendCallbackUri` 保存成功但 Controller 启动时固定吃 YAML，登录后的 302 仍跳 YAML 里的前端承接页。本次改造：
