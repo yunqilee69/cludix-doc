@@ -126,6 +126,11 @@ const dockerSidebar: SidebarConfig = [
       },
       {
         type: 'doc',
+        id: 'tutorials/docker/deployments/OpenList部署',
+        label: 'OpenList',
+      },
+      {
+        type: 'doc',
         id: 'tutorials/docker/deployments/Portainer部署',
         label: 'Portainer',
       },

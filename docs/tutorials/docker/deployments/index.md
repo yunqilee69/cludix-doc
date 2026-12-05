@@ -36,6 +36,7 @@ date: 2026-06-17 11:29
 | [Portainer](./Portainer部署) | Docker 管理面板 |
 | [Jenkins](./Jenkins部署) | CI/CD 服务器 |
 | [Filebrowser](./Filebrowser部署) | 文件管理器 |
+| [OpenList](./OpenList部署) | 多存储文件列表（公开/私有并存） |
 
 ## 镜像仓库
 
