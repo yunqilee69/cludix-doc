@@ -121,6 +121,11 @@ const dockerSidebar: SidebarConfig = [
       },
       {
         type: 'doc',
+        id: 'tutorials/docker/deployments/Nexus部署',
+        label: 'Nexus',
+      },
+      {
+        type: 'doc',
         id: 'tutorials/docker/deployments/Nginx部署',
         label: 'Nginx',
       },

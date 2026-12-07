@@ -45,6 +45,12 @@ date: 2026-06-17 11:29
 | [Docker Registry](./DockerRegistry部署) | 轻量级私有镜像仓库 |
 | [Harbor](./Harbor部署) | 企业级镜像仓库平台 |
 
+## 制品仓库
+
+| 服务 | 说明 |
+| --- | --- |
+| [Nexus](./Nexus部署) | Maven 私有仓库（jar 发布 + 中央仓库代理） |
+
 ## 媒体服务
 
 | 服务 | 说明 |
