@@ -84,6 +84,41 @@ services:
 - `TZ`、`PGTZ` 统一容器和数据库会话的时区，避免时间字段出现偏差
 - `healthcheck` 让编排层能够判断数据库是否真正可以接受连接
 
+### 4.1 密码用 .env 注入
+
+开发/测试环境一般要把库开放给局域网其他机器，密码建议随机生成并放在 `.env` 里，compose 中用 `${}` 引用，既避免明文进版本库，也方便改密码：
+
+```text
+/app/postgres/.env
+POSTGRES_DB=appdb
+POSTGRES_USER=appuser
+POSTGRES_PASSWORD=<openssl rand -base64 30 | tr -dc 'A-Za-z0-9' | head -c 24>
+```
+
+```bash
+chmod 600 /app/postgres/.env
+```
+
+生成密码的通用写法：
+
+```bash
+openssl rand -base64 30 | tr -dc 'A-Za-z0-9' | head -c 24
+```
+
+对应地把 compose 里的三个变量改成 `${POSTGRES_DB}`、`${POSTGRES_USER}`、`${POSTGRES_PASSWORD}` 即可，compose 会自动读取同目录的 `.env`。
+
+> **数据目录不需要手工 chown**：官方 postgres 镜像的 entrypoint 以 root 启动，会先把 `PGDATA` chown 给容器内的 `postgres` 用户再降权启动，所以宿主上 `data/` 保持当前操作用户的属主也能正常启动（这一点和 Jenkins、Redis 镜像是反的，那两个需要提前对齐 UID）。
+
+### 4.2 局域网访问
+
+官方镜像默认 `listen_addresses='*'`，且 `pg_hba.conf` 对远端来源要求 `scram-sha-256` 密码认证，因此端口映射到 `0.0.0.0` 后，局域网其他机器可直接用「用户 + 密码」连接：
+
+```bash
+psql -h <服务器IP> -p 5432 -U appuser -d appdb
+```
+
+前提是密码足够强：这个端口对内网是裸暴露的，弱口令等于把库交出去。
+
 如果业务并发较高或 `shared_buffers` 调大，需要同步增加共享内存，可在服务下追加：
 
 ```yaml

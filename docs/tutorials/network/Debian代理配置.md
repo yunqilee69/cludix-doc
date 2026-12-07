@@ -18,14 +18,16 @@ tags: [debian, network, proxy, configuration]
 
 ## 代理地址说明
 
-**代理服务器地址：** `192.168.100.1:10808`
+**代理服务器地址：** `192.168.88.7:7890`
+
+> 地址随代理所在机器变化（Clash 之类默认监听 7890）。换网络或换机器后按实际情况替换下文所有示例中的 IP 与端口。
 
 根据代理类型不同，配置方式如下：
 
 | 代理类型 | 格式 | 示例 |
 |---------|------|------|
-| HTTP 代理 | `http://IP:PORT` | `http://192.168.100.1:10808` |
-| SOCKS5 代理 | `socks5://IP:PORT` | `socks5://192.168.100.1:10808` |
+| HTTP 代理 | `http://IP:PORT` | `http://192.168.88.7:7890` |
+| SOCKS5 代理 | `socks5://IP:PORT` | `socks5://192.168.88.7:7890` |
 
 ---
 
@@ -37,12 +39,12 @@ tags: [debian, network, proxy, configuration]
 
 ```bash
 # HTTP/HTTPS 代理
-export http_proxy="http://192.168.100.1:10808"
-export https_proxy="http://192.168.100.1:10808"
+export http_proxy="http://192.168.88.7:7890"
+export https_proxy="http://192.168.88.7:7890"
 
 # 如果使用 SOCKS5 代理
-export http_proxy="socks5://192.168.100.1:10808"
-export https_proxy="socks5://192.168.100.1:10808"
+export http_proxy="socks5://192.168.88.7:7890"
+export https_proxy="socks5://192.168.88.7:7890"
 
 # 不使用代理的地址（可选）
 export no_proxy="localhost,127.0.0.1,192.168.*"
@@ -60,7 +62,7 @@ nano ~/.bashrc
 
 ```bash
 # 代理快捷命令
-alias proxy-on='export http_proxy="http://192.168.100.1:10808" && export https_proxy="http://192.168.100.1:10808" && echo "代理已启用"'
+alias proxy-on='export http_proxy="http://192.168.88.7:7890" && export https_proxy="http://192.168.88.7:7890" && echo "代理已启用"'
 alias proxy-off='unset http_proxy && unset https_proxy && echo "代理已禁用"'
 alias proxy-status='echo "HTTP代理: $http_proxy" && echo "HTTPS代理: $https_proxy"'
 ```
@@ -97,8 +99,8 @@ nano ~/.bashrc
 
 ```bash
 # 代理自动配置
-export http_proxy="http://192.168.100.1:10808"
-export https_proxy="http://192.168.100.1:10808"
+export http_proxy="http://192.168.88.7:7890"
+export https_proxy="http://192.168.88.7:7890"
 export no_proxy="localhost,127.0.0.1,::1,192.168.*"
 ```
 
@@ -120,8 +122,8 @@ nano ~/.profile
 
 ```bash
 # 代理配置
-export http_proxy="http://192.168.100.1:10808"
-export https_proxy="http://192.168.100.1:10808"
+export http_proxy="http://192.168.88.7:7890"
+export https_proxy="http://192.168.88.7:7890"
 export no_proxy="localhost,127.0.0.1,::1"
 ```
 
