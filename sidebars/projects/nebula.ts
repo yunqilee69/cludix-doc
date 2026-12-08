@@ -188,6 +188,11 @@ const nebulaSidebar: SidebarConfig = [
         id: 'projects/nebula/notify/configuration',
         label: 'Notify 配置',
       },
+      {
+        type: 'doc',
+        id: 'projects/nebula/notify/ntfy部署与鉴权',
+        label: 'ntfy 部署与鉴权',
+      },
     ],
   },
   {
