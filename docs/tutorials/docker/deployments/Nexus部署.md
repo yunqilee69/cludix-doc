@@ -319,7 +319,7 @@ curl -s -u "admin:$NEWPW" -X POST -H 'Content-Type: application/json' \
 - **Maven 3.9+ 会拦截所有 http 仓库**，报错形如
   ```
   Could not transfer artifact ... from/to maven-default-http-blocker (http://0.0.0.0/):
-  Blocked mirror for repositories: [nexus-public (http://192.168.88.17:8081/repository/maven-public/, default, releases+snapshots)]
+  Blocked mirror for repositories: [nexus-public (http://10.0.0.1:8081/repository/maven-public/, default, releases+snapshots)]
   ```
   上面的 `maven-default-http-blocker` 覆盖项是标准解法（把内置拦截器的 `mirrorOf` 改成不匹配任何仓库）；另一条路是给 Nexus 前端挂 Nginx 上 HTTPS
 - **`server` 的 `id` 必须与 `pom.xml` 里 `distributionManagement` 的 `repository`/`snapshotRepository` 的 `id` 完全一致**，Maven 靠这个 id 找凭据，不一致时报 `401 Unauthorized`，与密码对错无关
@@ -330,11 +330,11 @@ curl -s -u "admin:$NEWPW" -X POST -H 'Content-Type: application/json' \
 <distributionManagement>
   <repository>
     <id>nexus-releases</id>
-    <url>http://192.168.88.17:8081/repository/maven-releases/</url>
+    <url>http://10.0.0.1:8081/repository/maven-releases/</url>
   </repository>
   <snapshotRepository>
     <id>nexus-snapshots</id>
-    <url>http://192.168.88.17:8081/repository/maven-snapshots/</url>
+    <url>http://10.0.0.1:8081/repository/maven-snapshots/</url>
   </snapshotRepository>
 </distributionManagement>
 ```
@@ -347,7 +347,7 @@ curl -s -u "admin:$NEWPW" -X POST -H 'Content-Type: application/json' \
 <repositories>
   <repository>
     <id>nexus-public</id>
-    <url>http://192.168.88.17:8081/repository/maven-public/</url>
+    <url>http://10.0.0.1:8081/repository/maven-public/</url>
     <releases><enabled>true</enabled></releases>
     <snapshots><enabled>true</enabled></snapshots>
   </repository>
@@ -362,14 +362,14 @@ curl -s -u "admin:$NEWPW" -X POST -H 'Content-Type: application/json' \
 
 ```bash
 # 就绪
-curl -s http://192.168.88.17:8081/service/rest/v1/status -o /dev/null -w '%{http_code}\n'   # 200
+curl -s http://10.0.0.1:8081/service/rest/v1/status -o /dev/null -w '%{http_code}\n'   # 200
 
 # 代理仓库是否生效（走 group 拉一个中央仓库的 pom）
 curl -s -o /dev/null -w '%{http_code}\n' \
-  http://192.168.88.17:8081/repository/maven-public/org/springframework/spring-core/6.2.0/spring-core-6.2.0.pom  # 200
+  http://10.0.0.1:8081/repository/maven-public/org/springframework/spring-core/6.2.0/spring-core-6.2.0.pom  # 200
 
 # 仓库列表
-curl -s -u admin:密码 http://192.168.88.17:8081/service/rest/v1/repositories | python3 -m json.tool | head -20
+curl -s -u admin:密码 http://10.0.0.1:8081/service/rest/v1/repositories | python3 -m json.tool | head -20
 ```
 
 ### 7.2 发布
@@ -382,7 +382,7 @@ mvn -B -s ~/.m2/settings.xml deploy
 成功日志：
 
 ```
-[INFO] Uploading to nexus-releases: http://192.168.88.17:8081/repository/maven-releases/com/example/nexus/demo-lib/1.0.0/demo-lib-1.0.0.jar
+[INFO] Uploading to nexus-releases: http://10.0.0.1:8081/repository/maven-releases/com/example/nexus/demo-lib/1.0.0/demo-lib-1.0.0.jar
 [INFO] Uploaded to nexus-releases: ... (2.2 kB at 44 kB/s)
 [INFO] BUILD SUCCESS
 ```
@@ -392,7 +392,7 @@ mvn -B -s ~/.m2/settings.xml deploy
 ```bash
 curl -u deployer:密码 -X PUT -H 'Content-Type: application/java-archive' \
   --upload-file demo-1.0.0.jar \
-  http://192.168.88.17:8081/repository/maven-releases/com/example/demo/1.0.0/demo-1.0.0.jar   # 201
+  http://10.0.0.1:8081/repository/maven-releases/com/example/demo/1.0.0/demo-1.0.0.jar   # 201
 ```
 
 `-X PUT` 不能省：`--data-binary` / `-d` 默认是 POST，打过去会得到 `405 Method Not Allowed`。
@@ -410,7 +410,7 @@ mvn -B -s ~/.m2/settings.xml compile
 ### 7.4 持久化
 
 ```bash
-curl -s -o /dev/null -w '%{http_code}\n' http://192.168.88.17:8081/repository/maven-public/com/example/nexus/demo-lib/1.0.0/demo-lib-1.0.0.jar  # 200
+curl -s -o /dev/null -w '%{http_code}\n' http://10.0.0.1:8081/repository/maven-public/com/example/nexus/demo-lib/1.0.0/demo-lib-1.0.0.jar  # 200
 cd /app/nexus && docker compose restart
 # 等 status 恢复 200 后再拉一次，仍是 200 即数据在 data/ 里
 ```

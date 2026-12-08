@@ -155,12 +155,12 @@ Jenkins 在国内环境基本必须配代理，理由有两个：插件从 `upda
 ```xml
 <?xml version='1.1' encoding='UTF-8'?>
 <hudson.ProxyConfiguration>
-  <name>192.168.88.7</name>
+  <name>10.0.0.2</name>
   <port>7890</port>
   <noProxyHost>localhost
 127.0.0.1
 ::1
-192.168.88.0/24
+10.0.0.0/24
 192.168.1.0/24
 10.0.0.0/8
 172.16.0.0/12</noProxyHost>
@@ -183,13 +183,13 @@ Jenkins 在国内环境基本必须配代理，理由有两个：插件从 `upda
         -Xmx2g -Duser.timezone=Asia/Shanghai
         -Dhttp.proxyHost=<代理IP> -Dhttp.proxyPort=<端口>
         -Dhttps.proxyHost=<代理IP> -Dhttps.proxyPort=<端口>
-        -Dhttp.nonProxyHosts=localhost|127.0.0.1|192.168.88.*|192.168.1.*|10.*|172.16.*|172.17.*|172.18.*|172.19.*|*.local
+        -Dhttp.nonProxyHosts=localhost|127.0.0.1|10.0.0.*|192.168.1.*|10.*|172.16.*|172.17.*|172.18.*|172.19.*|*.local
       HTTP_PROXY: "http://<代理IP>:<端口>"
       HTTPS_PROXY: "http://<代理IP>:<端口>"
-      NO_PROXY: "localhost,127.0.0.1,::1,192.168.88.0/24,192.168.1.0/24,10.0.0.0/8,172.16.0.0/12,.local"
+      NO_PROXY: "localhost,127.0.0.1,::1,10.0.0.0/24,192.168.1.0/24,10.0.0.0/8,172.16.0.0/12,.local"
       http_proxy: "http://<代理IP>:<端口>"
       https_proxy: "http://<代理IP>:<端口>"
-      no_proxy: "localhost,127.0.0.1,::1,192.168.88.0/24,192.168.1.0/24,10.0.0.0/8,172.16.0.0/12,.local"
+      no_proxy: "localhost,127.0.0.1,::1,10.0.0.0/24,192.168.1.0/24,10.0.0.0/8,172.16.0.0/12,.local"
 ```
 
 两处写法不一样，别混：
