@@ -90,11 +90,11 @@ tags: [tag1, tag2]
 
 ### 2.3 Tags 白名单
 
-**以项目根目录的 `allowed-tags.json` 为唯一口径**：`npm run check-doc-tags` 直接读取该文件校验，白名单即「实际在用词表」，没有文档使用的 tag 应当删除。当前共 72 个 tag，大致分为：
+**以项目根目录的 `allowed-tags.json` 为唯一口径**：`npm run check-doc-tags` 直接读取该文件校验，白名单即「实际在用词表」，没有文档使用的 tag 应当删除。当前共 79 个 tag，大致分为：
 
 **技术栈**：docker, nginx, mysql, redis, postgresql, nacos, rocketmq, xxl-job, milvus, jenkins, portainer, k8s, rancher, filebrowser, jellyfin, jellyseerr, newapi, bifrost, deerflow, java, maven, rust, nodejs, npm, linux, debian, macos, windows, rocky
 
-**场景**：installation, deployment, configuration, usage, concurrency, security, auth, cache, storage, network, proxy, media, ci-cd, troubleshooting, tutorial, guide
+**场景**：installation, deployment, configuration, usage, concurrency, security, auth, cache, storage, network, samba, proxy, media, ci-cd, troubleshooting, tutorial, guide
 
 **工具与其他**：spring-boot, ghcr, git, config, dufs, webdav, harmonyos, android, opencode, openclaw, ai, agent, llm
 

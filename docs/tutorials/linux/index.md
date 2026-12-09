@@ -11,6 +11,7 @@ title: Linux
 | --- | --- |
 | [用户与组管理](./用户与组管理) | Linux 用户和组的创建、修改与删除 |
 | [SELinux 是什么](./SELinux是什么) | SELinux 的作用、和 chmod 的区别、模式、标签与常见处理 |
+| [Samba 局域网共享给 Windows](./Samba局域网共享) | 用 SMB 把 Linux 目录共享给 Windows，含免密、权限、SELinux、实时刷新与排障 |
 | [服务器配置 VNC](./服务器配置vnc) | 远程桌面 VNC 服务配置 |
 | [SSH 免密登录](./SSH免密登录) | SSH 公钥认证实现免密登录 |
 | [kitty 终端安装与配置](./kitty/) | 终端模拟器安装、字体、配色与快捷键配置 |

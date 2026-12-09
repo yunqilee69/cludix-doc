@@ -96,6 +96,11 @@ const linuxSidebar: SidebarConfig = [
   },
   {
     type: 'doc',
+    id: 'tutorials/linux/Samba局域网共享',
+    label: 'Samba 局域网共享给 Windows',
+  },
+  {
+    type: 'doc',
     id: 'tutorials/linux/服务器配置vnc',
     label: '服务器配置 VNC',
   },
