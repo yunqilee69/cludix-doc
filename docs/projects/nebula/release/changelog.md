@@ -11,7 +11,31 @@ format: md
 
 ## [Unreleased]
 
+### ⚠️ 破坏性变更（Breaking）
+
+- `nebula-base-common`：**`IErrorInfo` 契约收缩，`BusinessException` 不再携带 `defaultMessage`**。错误码从此只描述「哪个模块的哪个错误码」，文案只存在于 `i18n/{module}/messages_*.properties`（或运行期覆写）：
+  - `IErrorInfo` 只剩 `getModule()` / `getCode()` / `getMessageKey()`，**`getMessage()` 已删除**；16 个实现枚举（285 个常量）同步删掉 `message` 字段与带文案的构造参数，行尾注释保留 properties 原文便于阅读；
+  - `BusinessException` 删除 `defaultMessage` 字段及全部相关传参，改为 `super(errorInfo.getMessageKey(), cause)`；
+  - 双参构造器 `new BusinessException(code, message)` 更名为 **`BusinessException.raw(code, translatedMessage)`**，语义是「跨服务拿到的、对方已经翻译好的文案，原样透传不二次翻译」——`RemoteServiceSupport` 等远程调用处已改用该路径；
+  - 解析语义固定为**覆写 → 基线 → key**：缺词条时 `ApiResult.message` 返回 key 本身（如 `auth.10004`），这是漏配信号；前端把裸 key 换成通用兜底文案「系统繁忙，请稍后重试」并上报，**不做本地化补偿**；
+  - **升级影响**：本仓库内调用方已全部改造；仓库外若有代码实现 `IErrorInfo`（必须实现 `getMessage()`）、依赖 `BusinessException#getDefaultMessage()` 或使用 `new BusinessException(code, message)`，升级后**编译期即失败**，需按上文改名/改实现。裸 key 在生产日志与浏览器控制台可见，属于刻意的可观测性设计，不要把它当缺陷兜回去。
+
 ### Added
+
+- `nebula-frontend` / `nebula-base-web` / `nebula-auth` / `web` / `docs/sql`：**文案从代码变成数据——国际化运行期改造**。四条链路互不加载对方资源：后端错误消息（classpath bundle + `sys_i18n_message.scope=BACKEND`）、前端界面文案（`web/src/i18n/locales/*` + `scope=FRONTEND`）、平台语言参数（`frontend.*`）、菜单/按钮名称（`i18n_key`）。
+  - **新表 `sys_i18n_message`**（`tenant_id + scope + message_key + locale` 唯一键，`scope` 取 `FRONTEND` / `BACKEND`，`module_code` 对 `BACKEND` 是后端模块名、对 `FRONTEND` 是前端 namespace），归属 `nebula-frontend`、沿用 `sys_` 系统级前缀；只存差异、**不 seed 全量**，读不到即走基线，因此不需要 `TenantDataProvisioner`。
+  - **管理接口**：`GET/PUT/DELETE /api/i18n/messages`（`scope` 必填，`BACKEND` 校验 key 在基线）、`GET /api/i18n/baseline-keys`、`GET /api/i18n/overrides`（匿名，只返回 `scope=FRONTEND`，按 ns 分组 + `version`）、`GET /api/i18n/internal/backend-overrides`（服务间签名，供 `-remote` 取 `BACKEND` 覆写）。网关新增 `/api/i18n/**` 路由，`/api/i18n/internal` 已登记进 `InternalRequestSigner` 与网关 `InternalPathBlockFilter`（经网关访问直接 404）。
+  - **新菜单**「高级配置 → 国际化文案」（`/system/config/i18n`，component `I18nMessageManagementPage`，按钮码 `FRONTEND_I18N_MESSAGE_EDIT`、接口码 `FRONTEND_I18N_MESSAGE_QUERY`）：双 tab（界面文案 / 错误消息），按 `scope/locale/module/keyword` 筛选、并排显示基线原文，删除即恢复基线；保存/删除后本租户覆写缓存整体失效。
+  - **SPI 与装配**：`nebula-base-web` 新增 `I18nOverrideProvider`（`base-web` 只定义、不实现、不依赖业务模块）与 `NebulaMessageSource`；`-core` 与 `-remote` 各一份实现并都委托 `II18nMessageService`，微服务部署下覆写同样生效。实现内部吞异常并记 warn（防「异常处理器再次进入消息源」的递归），provider 用 `ObjectProvider` 延迟取用、不开事务（防循环依赖与回滚后解析）。
+  - **basename 自动化**：`NebulaWebAutoConfiguration` 用 `PathMatchingResourcePatternResolver` 扫 `classpath*:i18n/*/messages*.properties` 生成 basenames，新增 bundle 无需改 Java；`nebula.web.message-basenames` 降级为**显式追加**项。
+  - **CI 护栏** `scripts/i18n-check.sh`（bash + 内嵌 python3，零构建、秒级）：G1 枚举码 ↔ 词条双向对齐、G2 每个 bundle 中英 key 集合相等且文件成对、G3 中英 `{n}` 占位符集合一致、G4 所有 bundle 均被扫描清单覆盖。当前仓库 285 个常量 / 14 个 bundle / 289 条词条全绿。
+  - **补齐词条**：新增 `i18n/audit`（3 条）、`i18n/auth-github`（9 条）、`i18n/auth-wechat`（15 条）三个 bundle，其余按 G1 逐条补齐，中英成对。
+  - **配置项**：新增 `nebula.web.i18n.allow-override`（覆写总开关，默认 `true`，关闭后直接走基线）；`nebula.web.default-locale` 保留（`zh-CN`，请求未带 `Accept-Language` 时的默认语言）。
+  - **平台语言参数上架**：新增系统参数 `frontend.default-locale` / `frontend.locale-options`，界面入口在「高级配置 → 前端」tab；`localeOptions` 是数组，`advance-config-data.ts#assignConfigValue` 补了对应分支。
+  - **SQL 交付**：`docs/sql/init/{mysql,postgresql}/01-init-structure.sql` 加 `sys_i18n_message` 建表与 `auth_menu` / `auth_button` 的 `i18n_key` 列，`02-init-data.sql` 加两条参数、i18n 菜单与两个权限码；存量库走 `docs/sql/unreleased/{mysql,postgresql}/12-i18n-message.sql` 与 `13-auth-menu-button-i18n-key.sql`。
+- `nebula-auth` / `docs/sql`：**菜单/按钮支持多语言**。`auth_menu` / `auth_button` 各新增可空列 `i18n_key VARCHAR(150)`，前端渲染 `i18nKey ? t(i18nKey) : name`：有 key 走词表、为空用 `name`，**存量行保持 `NULL`，行为不变、无需数据回填**。后端只存 key 字符串并做 `@Size(max = 150)` 约束，**不校验存在性**（后端拿不到前端词表），候选 key 由前端编辑页的 `I18nKeyPicker` 从本地基线枚举保证。菜单名因此不需要第三条覆写通道：它指向的 key 被租户覆写后自动生效。
+- `web`：**前端词表换成 i18next + react-i18next**，11 个 namespace（`common` / `layout` / `auth` / `system` / `tenantSettings` / `scheduler` / `audit` / `onlineUser` / `loginLog` / `siteMessage` / `storageManage`），key 形态 `{namespace}.{group}.{element}`，调用点仍写完整点分路径（按首段路由 ns）；`parseMissingKeyHandler` 返回 key 本身，漏配在界面上即可见。插值统一走 i18next：`{{var}}` + 传参，原先手写的 `.replace('{...}')` 拼接全部改为传参（`grep -rn "\.replace('{" web/src` 已归零），5 处 `{count}` 改名为 `{{total}}` / `{{selectedCount}}`（`count` 是 i18next 的复数保留键，直接加花括号会触发 plural 逻辑）；`common` 命名空间补齐标准动词与状态/空态/分页词条，并把模块内重复的标准动词（`create` / `edit` / `delete` / `save` / `cancel` / `search` / `reset` / `refresh` / `export`）收敛到 `common.actions.*`——覆写 `common.actions.delete` 即全站删除按钮同变；`重置密码` / `批量删除` 这类是不同动作而不是不同措辞，继续保留模块 key。
+- `docs`：新增 `docs/projects/nebula/design/i18n-runtime-plan.md`（实施计划）与 `i18n-runtime.md`（设计稿），同步 `docs/spec/07-exception.md`（异常契约、覆写解析、`i18n-check` 护栏）、`04-database.md`（`nebula-frontend` 的 `sys_i18n_message`、`auth_menu`/`auth_button` 的 `i18n_key`）、`12-multitenancy.md`（租户级表清单与「国际化文案」入口）、`10-config.md`（`nebula.web.i18n.*` 与 basename 新语义）、`frontend/configuration.md`（`frontend.*` 的界面入口）、`frontend/design-and-implementation.md`（i18n 约定：ns 对应、key 形态、`common` 三规则、占位符与 `Accept-Language`、菜单 `i18n_key`）。
 
 - `nebula-storage`：**正式文件支持业务主体归属和原子变更**。`sourceId` 改为业务主体 ID（客户、知识库、合同等），不再从当前用户或当前租户推导；租户边界仍由租户上下文处理。新增 `IStorageService#applyFileChanges`，一次事务内转正新增临时文件并释放旧正式文件，可选择写入 `sourceEntity/sourceId/sourceType`，或不写归属而只返回 `fileId`。不写归属时，`source_entity` 与 `source_id` 落占位值 `__unbound__`，按主体查询和释放都不会把它当成业务归属。上传接口继续直接返回 `UploadTaskDetailDto`。补充按 `taskId`、`fileId` 的批量查询。绑定不再校验上传人。不做上传前按哈希跳过传输的秒传。
 
@@ -41,6 +65,13 @@ format: md
 
 ### Fixed
 
+- `nebula-base-web` / `web` / `nebula-frontend` / `nebula-gateway-service`：**i18n 链路上暴露的 6 个缺陷一并修掉**。
+  - **浏览器端请求从不带 `Accept-Language`**：`create-request-client.ts` 只设 `Authorization` / `X-Tenant-Code` / `X-Client-Type`，后端 i18n 对 web 端恒返回中文，整条链路在浏览器上等于没生效。改为请求拦截器每次从 `locale-store` 取值写 `Accept-Language`（含 token 刷新后的重试请求），并补请求层单测。
+  - **`localeOptions` 被静默丢弃**：「高级配置」的 `assignConfigValue` 只有 boolean / number / string 分支且无 `default`，数组类型的可选语言列表保存后不生效也不报错。补数组分支（编辑框支持逗号分隔或 JSON 数组）并加单测。
+  - **网关缺 `/api/i18n/**` 路由**：微服务部署下覆写接口与新管理页 404；已补路由，并把 `/api/i18n/internal` 同时登记进签名器与网关拦截前缀。
+  - **`crypto` bundle 从未被加载**：`messageBasenames` 硬编码 10 条、漏了 `classpath:i18n/crypto/messages`，7 条词条一直靠枚举兜底文案「看起来正常」。改为扫描 `classpath*:i18n/*/messages*.properties` 后一次性根治，并由 `scripts/i18n-check.sh` 的 G4 兜住同类漏注册。
+  - **「高级配置 → 前端」tab 永不渲染**：`TAB_CONFIGS` 里该 tab 的 `fields` 为空，`hasTabParams()` 判 false 后被 `getVisibleTabs()` 过滤，`frontend.*` 参数在界面上根本不存在。补上 `defaultLocale` / `localeOptions` 两个字段后 tab 自动出现，企业设置的语言下拉也改为读同一份 `localeOptions`。
+  - **≥44 个错误码没有词条**（`audit`、GitHub/微信 OAuth2 三个模块完全缺 bundle，其余零散缺失）：补齐后当前 285 个常量全部有中英词条，英文环境不再返回中文。
 - `nebula-storage`：**收紧临时任务、内容复用和下载边界**。
   - 上传失败用独立事务把任务标成 `FAILED`，外层回滚不会抹掉这个状态。临时任务清理除了过期的 `COMPLETED`，也清理长时间停在 `INIT`、`UPLOADING`、`FAILED` 的任务。
   - 转正前按 `fileHash + fileSize` 锁定一条可复用正式文件（`FOR UPDATE LIMIT 1`）。`storage_file` 增加唯一索引 `(tenant_id, upload_task_id)`，同一上传任务不会并发落成两条正式文件。存量库见 `docs/sql/unreleased/{mysql,postgresql}/11-storage-file-upload-task-unique.sql`，执行前需确认没有重复行。

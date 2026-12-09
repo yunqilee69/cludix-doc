@@ -20,7 +20,6 @@ tags: [nebula, notify, guide]
 | [使用方式](./usage-guide) | 建模板与变体 → 配 HTML → 管类别 → 发通知 → 查记录 → 站内信/公告 → 偏好设置 → 设备注册 |
 | [模板语法与变量](./template-reference) | Thymeleaf 语法、15 个内置变量、字段编码约束、各渠道差异、`${key}` 迁移 |
 | [配置说明](./configuration) | `nebula.notify.*`、`nebula.template.*`、邮件系统参数、APNs 凭据环境变量 |
-| [ntfy 部署与鉴权](./ntfy部署与鉴权) | 附件缓存、反向代理、用户登录和主题 ACL 配置 |
 | [建表语句](./ddl) | 13 张表的结构、字段与索引 |
 
 ## 推荐阅读顺序
@@ -30,6 +29,5 @@ tags: [nebula, notify, guide]
 3. [使用方式](./usage-guide)
 4. [模板语法与变量](./template-reference)
 5. [配置说明](./configuration)
-6. [ntfy 部署与鉴权](./ntfy部署与鉴权)
-7. [设计与实现](./design-and-implementation)
-8. [建表语句](./ddl)
+6. [设计与实现](./design-and-implementation)
+7. [建表语句](./ddl)
