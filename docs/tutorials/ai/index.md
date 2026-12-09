@@ -6,16 +6,16 @@ tags: [ai, agent, tutorial]
 
 # AI
 
-本目录收录 AI 开发相关文档。当前以 Agent 为主线（概念原理、框架选型、Harness 工程实践三个层面），后续扩展 RAG、微调等其他 AI 技术主题，配套总览篇 [AI Agent 从 0 到 1](/blog/ai-agent-from-zero-to-one) 阅读。
+本目录收录 AI 开发相关文档，涵盖知识库问答、Agent 基础概念、框架选型和 Harness 工程实践。Agent 主题可搭配总览篇 [AI Agent 从 0 到 1](/blog/ai-agent-from-zero-to-one) 阅读。
 
 ## 目录简介
 
-- **concepts**：理论细节——分类、执行循环、tool calling、context 与 memory
+- **concepts**：RAG 检索增强生成、Agent 分类、执行循环、tool calling、context 与 memory
 - **frameworks**：Java 框架对比（Spring AI / Spring AI Alibaba / LangChain4j / 裸调自建），附 Python 生态对照
 - **harness**：工程实践——harness 设计原则、Coding Agent 拆解、编排框架机制
 - **applications**：AI 应用——OpenClaw 等 AI 应用的安装与配置
 - **tools**：AI 开发工具——OpenCode 等 AI 编码/开发工具的使用与配置
-- **后续扩展**：RAG（检索增强生成）、微调与评估等主题，落地时新增子目录
+- **后续扩展**：微调与评估等主题，落地时新增子目录
 
 ## 文档清单
 
@@ -29,6 +29,7 @@ tags: [ai, agent, tutorial]
 | 执行循环 | LLM loop 逐环节拆解：上下文构造、推理、工具执行、observation 回填、终止条件 | 规划中 |
 | tool-calling机制 | 模型如何表达调用意图、JSON 参数校验、引擎侧执行、工具描述设计 | 规划中 |
 | context与memory | 上下文窗口即工作内存、压缩与摘要、短期上下文 vs 长期外部存储 | 规划中 |
+| [RAG 检索增强生成](./concepts/RAG检索增强生成) | RAG 的定义、适用问题、知识入库与在线问答流程 | ✅ 已落地 |
 | [A2UI、AG-UI 与 ChatGPT Apps](./concepts/A2UI与AG-UI) | A2UI 的界面描述、AG-UI 的事件通信、MCP Apps 与 ChatGPT Apps 的关系 | ✅ 已落地 |
 
 ### frameworks

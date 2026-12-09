@@ -19,6 +19,11 @@ const aiSidebar: SidebarConfig = [
       },
       {
         type: 'doc',
+        id: 'tutorials/ai/concepts/RAG检索增强生成',
+        label: 'RAG 检索增强生成',
+      },
+      {
+        type: 'doc',
         id: 'tutorials/ai/concepts/A2UI与AG-UI',
         label: 'A2UI、AG-UI 与 ChatGPT Apps',
       },
