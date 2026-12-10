@@ -255,7 +255,7 @@ CREATE TABLE IF NOT EXISTS sys_i18n_message (
 
 **一张表按 `scope` 分流**，而不是两张表：
 
-- 两条通道的查询永远带 `scope`（`MessageSource` 只查 `BACKEND`，`/api/i18n/overrides` 只查 `FRONTEND`），因此 `scope` 必须进唯一键并作为索引前缀，避免两条通道的 key 空间互相干扰。
+- 两条通道的查询永远带 `scope`（`MessageSource` 只查 `BACKEND`，随 init 下发的 `FRONTEND` 覆写只查 `FRONTEND`），因此 `scope` 必须进唯一键并作为索引前缀，避免两条通道的 key 空间互相干扰。
 - 管理页可以一屏切换「界面文案 / 错误消息」两个页签，共用同一套权限、审计与缓存失效逻辑。
 - `module_code` 的语义按作用域不同：`BACKEND` 填后端模块名（与 `i18n/{module}/` 一致，可直接用于按模块筛选与基线校验），`FRONTEND` 填前端 namespace（`common` / `layout` / `auth` / `system` …，即前端 key 的第一段，见 §5.2）。两侧都靠它做管理页的模块筛选。
 
@@ -263,7 +263,7 @@ CREATE TABLE IF NOT EXISTS sys_i18n_message (
 
 ### 4.4 SPI 与装配
 
-`nebula-base-web` 定义 SPI，避免反向依赖业务模块。该 SPI **只服务 `BACKEND` 作用域**——`FRONTEND` 覆写由前端直接走接口取，不经过 Java 侧：
+`nebula-base-web` 定义 SPI，避免反向依赖业务模块。该 SPI **只服务 `BACKEND` 作用域**——`FRONTEND` 覆写只由 `I18nFrontendOverrideAssembler` 装配进 `GET /api/frontend/init` 的 `i18n` 节点，不经过 `MessageSource`：
 
 ```java
 public interface I18nOverrideProvider {
@@ -347,24 +347,33 @@ PUT    /api/i18n/messages
 DELETE /api/i18n/messages?scope=&messageKey=&locale=
        → 删除覆写，恢复基线
 
-GET    /api/i18n/overrides?locale=           （匿名可访问，只返回 scope=FRONTEND）
-       → { version, locale,
-           namespaces: {                       // 按前端 namespace 分组
-             "common": { "actions": { "delete": "移除" } },
-             "layout": { "headerUser": { "logout": "退出" } }
-           } }
-
 GET    /api/i18n/baseline-keys?moduleCode=    （管理页用，只服务 scope=BACKEND）
        → 列出后端基线 key 与默认文案，供编辑页选择与对照
 ```
 
+**`FRONTEND` 覆写没有独立接口**，它搭 `GET /api/frontend/init` 的车一次下发（`i18n` 节点）：
+
+```text
+GET    /api/frontend/init（匿名可访问，既有聚合初始化端点）
+       → { frontendConfig, loginConfig, tenant, defaultPreference, defaultTheme,
+           storage, push,
+           i18n: {                             // 只含 scope=FRONTEND
+             "version": "2026-12-09T13:05:00Z", // 该租户 FRONTEND 行 max(update_time)；无覆写为 null
+             "namespaces": {                   // 按前端 namespace 分组；无覆写为空对象 {}
+               "common": { "actions": { "delete": "移除" } },
+               "layout": { "headerUser": { "logout": "退出" } }
+             }
+           } }
+```
+
 两条作用域的接口**不共享返回通道**：
 
-- `FRONTEND` 覆写只从 `/api/i18n/overrides` 出去，前端拿它覆盖本地基线；后端 `MessageSource` 永不读取。
+- `FRONTEND` 覆写只随 `GET /api/frontend/init` 的 `i18n` 节点下发，前端拿它覆盖本地基线并按 `version` 与 localStorage 缓存比对；后端 `MessageSource` 永不读取。
 - `BACKEND` 覆写只被 `I18nOverrideProvider` 消费，接口不对外返回给前端渲染。
 - `/api/i18n/messages`（管理页）是唯一能同时看到两类数据的入口，且需要「高级配置」权限。
+- 刻意**不再保留** `GET /api/i18n/overrides`：init 本就是聚合初始化端点、已在匿名放行名单内，再开一条覆写读取通道只会让前端为同一件事多付一次往返，也会让「哪条是权威源」变得含糊。
 
-`/api/i18n/overrides` 必须**匿名可访问**——登录页自身也要国际化。返回内容仅含 `FRONTEND` 行，即使被匿名访问也不会泄露后端错误文案的租户定制内容。
+`GET /api/frontend/init` 必须**匿名可访问**（登录页自身也要国际化），且必须在控制器执行前建立租户上下文（`X-Tenant-Code` → Host 子域 → 默认租户），否则取不到该租户的覆写。响应内容仅含 `FRONTEND` 行，即使被匿名访问也不会泄露后端错误文案的租户定制内容。
 
 ---
 
@@ -531,25 +540,25 @@ t('storageManage.confirm.deleteContent', { fileName: file.fileName })
 
 当前词表占位符全量分布（迁移时按此核对，共 12 处）：`{count}`×5、`{fileName}`×2、`{total}`×2、`{variableName}`×2、`{expireAt}`×1。
 
-### 5.5 资源加载与刷新
+### 5.5 资源加载与刷新（init 下发 + version 比对缓存）
 
 ```
-首屏：本地基线（11 个 ns）直接渲染
-  ↓ 异步
-GET /api/i18n/overrides?locale=zh-CN
-  ↓ version 变化才覆盖
-按 namespace 逐个深合并：
+启动：同步套用 localStorage 缓存的覆写（首屏直接是最终文案，不白屏、不闪烁）
+  ↓ 既有 init 调用链（页面挂载 / 登录 / 登出 / 切换语言 / 切换租户，各一次）
+GET /api/frontend/init  →  i18n: { version, namespaces }
+  ↓ version 与缓存不同才覆盖
+先还原全部前端 ns 到基线，再按 namespace 逐个深合并：
   i18next.addResourceBundle('zh-CN', 'common', nsOverrides.common, true, true)
   i18next.addResourceBundle('zh-CN', 'auth',   nsOverrides.auth,   true, true)
   ...
+  ↓ 同时回写 localStorage { version, locale, namespaces }
 ```
 
-覆写响应**按 namespace 分组**，与前端 ns 结构对齐：
+覆写的 `i18n` 节点**按 namespace 分组**，与前端 ns 结构对齐：
 
 ```json
 {
   "version": "2026-12-09T13:05:00Z",
-  "locale": "zh-CN",
   "namespaces": {
     "common": { "actions": { "delete": "移除" } },
     "auth":   { "roleManagement": { "title": "岗位管理" } }
@@ -557,11 +566,12 @@ GET /api/i18n/overrides?locale=zh-CN
 }
 ```
 
-- 接口只返回 `scope = FRONTEND` 的覆写行，前端拿到的就是"覆盖前端配置文件（`locales/*.ts`）中对应 key 的值"；后端错误文案不在此通道内。
+- 节点只含 `scope = FRONTEND` 的覆写行，前端拿到的就是"覆盖前端配置文件（`locales/*.ts`）中对应 key 的值"；后端错误文案不在其中。无覆写时 `version` 为 `null`、`namespaces` 为 `{}`。
 - 服务端把扁平 `message_key`（如 `common.actions.delete`）按首段拆成 `namespace + 剩余路径` 后分组返回，**拆分逻辑只存在于服务端一处**，前端不做 key 解析。
-- `version` 由服务端给出（该租户 `FRONTEND` 覆写行的 `max(update_time)` 或独立版本键），与本地缓存比对，相同则跳过，避免闪烁。
-- localStorage 缓存 `{ version, locale, namespaces }`，启动先用缓存再异步校验。
-- **运行期刷新**：管理页保存成功后直接按 ns `addResourceBundle` 局部覆盖；其他已打开的页签通过现有 SSE 通道收到 `i18n:changed` 事件后 `reloadResources(['zh-CN'], ['common', 'auth', ...])`，无需刷新页面。
+- `version` 由服务端给出（该租户 `FRONTEND` 覆写行的 `max(update_time)`），与 localStorage 缓存比对：**相同则完全不动资源包**（因此不触发任何重渲染），不同才重合并。
+- localStorage 缓存 `{ version, locale, namespaces }`，启动时**先同步套用缓存**再等 init 校验——未登录的登录页同样以租户覆写渲染首屏。
+- **运行期刷新（保存即生效，不做推送）**：文案管理页保存/删除成功后，本页签直接把新值按 namespace 合并进运行期资源并回写缓存，不请求任何接口；其他页签与其他设备通过下一次 init 自然生效。因此**不引入 SSE / WebSocket / EventSource / 定时轮询，也没有任何 i18n 专属探测请求**。
+- **初始化时机复用**：登录、登出、切换语言、切换租户都复用既有 init 调用链各触发一次初始化，覆写搭车下发，不为 i18n 单独增加接口调用次数。
 - `parseMissingKeyHandler` 在 dev 环境额外 `console.warn`，与后端"返回 key"行为一致。
 
 ### 5.6 参数上架（补齐 §2.3 的断链）
@@ -674,7 +684,7 @@ SQL 交付物：新增表结构进 `docs/sql/init/`（双方言），存量升�
 | **P1** | §5.1–5.4 前端 i18next 替换（含按模块 ns、全局词条清单、插值改造）+ §5.6 参数上架 | 前端具备运行期改文案能力；`frontend.*` 参数首次真正可见可改 | **中**（provider/store 重写；11 处插值调用点；`GeneralConfigDto` 全量 PUT 兼容性） |
 | **P1.5** | §5.3.3 全局词条去重（66 条，含 6 处 `create` 收敛为通用"新增"）+ 调用点收敛到 `common.actions.*` | 客户改一处即全局生效，词表不再重复 | **低**（纯机械替换，可分批） |
 | **P2** | §4 覆写层（`sys_i18n_message` + `scope` 分流 + SPI + 缓存 + 管理接口 + 编辑页），**先只落 `BACKEND` 作用域** | 客户可自助改"登录失败，请联系管理员" | **中高**（B1–B4 四个边界） |
-| **P3** | 打通 `FRONTEND` 作用域（§5.5 `/api/i18n/overrides` + 按 ns 深合并 + SSE 刷新）+ §5.7 菜单/按钮多语言 | 界面文案与菜单名也可自助改，切语言后真正生效 | **中**（DDL 已就绪，主要是接口契约与前端渲染链路） |
+| **P3** | 打通 `FRONTEND` 作用域（§5.5 init 下发 `i18n` 节点 + 按 ns 深合并 + `version` 比对缓存）+ §5.7 菜单/按钮多语言 | 界面文案与菜单名也可自助改，切语言后真正生效 | **中**（DDL 已就绪，主要是接口契约与前端渲染链路） |
 
 **依赖关系**：
 
@@ -693,8 +703,8 @@ SQL 交付物：新增表结构进 `docs/sql/init/`（双方言），存量升�
 | V2 | 只改中文、不改英文 | `en-US` 自动回落到基线英文，不出现空值或中文 |
 | V3 | 删除该覆写 | 立即回到出厂文案 |
 | V4 | 管理员覆写 `FRONTEND` 的 `layout.headerUser.logout` | 前端界面变为覆写值；后端任何接口的 `message` 不受影响 |
-| V5 | 同时存在 `FRONTEND` 与 `BACKEND` 覆写 | `/api/i18n/overrides` 只返回前端那条；`auth.10004` 的覆写不出现在前端响应里 |
-| V6 | 前端界面文案被覆写 | 保存后当前页签立即变化；其他页签 5s 内通过 SSE 刷新，无需整页重载 |
+| V5 | 同时存在 `FRONTEND` 与 `BACKEND` 覆写 | `GET /api/frontend/init` 的 `i18n` 节点只含前端那条；`auth.10004` 的覆写不出现在 init 响应里 |
+| V6 | 前端界面文案被覆写 | 保存后当前页签立即变化（局部合并 + 回写 localStorage）；其他页签与其他设备通过下一次 init（`version` 比对）自然生效，无需整页重载，也不存在 SSE/轮询 |
 | V7 | 菜单配置英文名后切到 en-US | 侧边栏/面包屑/标签页显示英文；未配英文的菜单回退中文 |
 | V8 | 故意删掉一条 properties 词条 | `mvn test` 在 G1 失败，给出具体 key |
 | V9 | 故意只加中文词条 | `mvn test` 在 G2 失败 |

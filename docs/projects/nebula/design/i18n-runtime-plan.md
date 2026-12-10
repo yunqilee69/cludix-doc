@@ -57,7 +57,7 @@
      └─ ③ parseMissingKeyHandler → 返回 key
 ```
 
-两条通道**互不加载对方资源**：`MessageSource` 只查 `scope=BACKEND`；`/api/i18n/overrides` 只返回 `scope=FRONTEND`。前端 bundle 里没有任何后端错误码文案。
+两条通道**互不加载对方资源**：`MessageSource` 只查 `scope=BACKEND`；`scope=FRONTEND` 的覆写只随匿名端点 `GET /api/frontend/init` 的 `i18n` 节点下发（**没有独立的 overrides 接口**）。前端 bundle 里没有任何后端错误码文案。
 
 **回退链钉死**：`locale → en 基线 → key`。产品默认 `zh-CN`（`nebula.web.default-locale`），技术基线 `en-US`（补 `messages.properties` 无后缀文件），不依赖 Spring 对 `en`/`zh` 的模糊匹配行为。
 
@@ -233,7 +233,7 @@ ALTER TABLE auth_button ADD COLUMN i18n_key VARCHAR(150) COMMENT '前端词条 k
 |---|---|---|---|---|
 | **B13** | 管理接口 | `nebula-frontend-local/.../I18nController`：`GET /api/i18n/messages`（分页，`scope` 必填，支持 `locale`/`moduleCode`/`keyword`）、`PUT`（公共校验 locale ∈ `locale-options`、content 非空与长度；`BACKEND` 额外校验 key 在基线）、`DELETE`（恢复基线）；`@NebulaApiPermission` + `@NebulaPermission` + `@NebulaAudit`；权限码进 `FrontendApiCodes`/`FrontendButtonCodes` | 无权限 403；写入后 B11 缓存失效；审计可查 | M |
 | **B14** | 基线 key 索引 | **构建期**扫 `classpath*:i18n/*/messages*.properties` 生成 `META-INF/i18n-keys.json`（maven 插件或测试期生成的资源均可），`GET /api/i18n/baseline-keys?moduleCode=` 只读该索引 | 不给 `ReloadableResourceBundleMessageSource` 加反射；接口响应含 key 与默认文案 | M |
-| **B15** | `/api/i18n/overrides` | 匿名可访问；租户按 `X-Tenant-Code` → Host 解析（复用 `FrontendController` 口径，响应头带 `Vary`）；服务端把扁平 `message_key` 按首段拆成 `namespaces.*`；返回 `version`（该租户 `FRONTEND` 行 `max(update_time)`）；**只返回 `scope=FRONTEND`** | 未登录可访问；`BACKEND` 行绝不出现在响应里；改一条覆写后 `version` 变化 | M |
+| **B15** | init 下发 `i18n` 节点 | `GET /api/frontend/init` 响应新增 `i18n: { version, namespaces }`，由 `I18nFrontendOverrideAssembler` 装配（租户按 `X-Tenant-Code` → Host 解析，响应头带 `Vary`）；服务端把扁平 `message_key` 按首段拆成 `namespaces.*`；`version` 取该租户 `FRONTEND` 行 `max(update_time)`，无覆写时为 `null` 且 `namespaces` 为 `{}`；**只含 `scope=FRONTEND`**；不新增独立覆写端点 | 未登录可访问 init；`BACKEND` 行绝不出现在响应里；改一条覆写后 `version` 变化 | M |
 | **B16** | 菜单/按钮多语言字段 | `auth_menu` / `auth_button` 增 `i18n_key`（§4.2）；实体、`MenuTreeResp` / `ButtonResp`、`SaveMenuReq` / `SaveButtonReq`、本地/远程转换器同步；只做 `@Size(max=150)` 约束，**不做 key 存在性校验**（后端没有前端词表） | 保存/查询往返后 `i18nKey` 不丢；`i18nKey` 为空的行行为与现状完全一致；无联表、无 N+1 | S |
 | **B17** | 网关、内部前缀与权限数据（**D3**） | `nebula-gateway-service/src/main/resources/application.yml` 增 `/api/i18n/**`；**`/api/i18n/internal` 登记进 `InternalRequestSigner#isInternalPath` 与网关 `InternalPathBlockFilter`**；`02-init-data.sql` 增 API 码 / 按钮码 / 「高级配置」下的 i18n 管理菜单 | 微服务模式下前端可访问；`GET /api/i18n/internal/**` 经网关返回 404；`-remote` 边车调用带签名且成功 | S |
 | **B18** | 后端集成测试 | 解析链路（覆写命中/基线命中/key 兜底三态）、匿名租户解析、`scope` 隔离、缓存失效 | `mvn test` 全绿；V1–V3、V5 有对应断言 | M |
@@ -263,7 +263,7 @@ ALTER TABLE auth_button ADD COLUMN i18n_key VARCHAR(150) COMMENT '前端词条 k
 
 | ID | 任务 | 改动点 | 验收 | 规模 |
 |---|---|---|---|---|
-| **F8** | 覆写拉取与深合并 | 新增 `web/src/api/i18n.ts`；启动后异步 `GET /api/i18n/overrides?locale=`（带 `X-Tenant-Code`）；`version` 变化才按 ns `i18next.addResourceBundle(lng, ns, res, true, true)`；localStorage 缓存 `{version, locale, namespaces}`；首屏先渲染本地基线（防白屏） | 覆写生效且无闪烁；`version` 未变时不重复覆盖 | M |
+| **F8** | 覆写消费（init 下发 + version 比对缓存） | 消费 `GET /api/frontend/init` 响应里的 `i18n`（复用 `authService.getInit` 调用链，**不新增任何 i18n 请求**）；启动时先同步套用 localStorage 缓存 `{version, locale, namespaces}`（首屏不变形），init 返回后比对 `version`：变化才按 ns `i18next.addResourceBundle(lng, ns, res, true, true)` 并回写缓存，未变化时不动资源、不触发重渲染；登录/登出/切语言/切租户复用既有 init 调用链各一次 | 覆写生效且无闪烁；`version` 未变时不重复覆盖；首屏不出现「基线 → 覆写」跳变 | M |
 | **F9** | i18n 管理页 | 高级配置下新增「界面文案 / 错误消息」双 tab：列表（scope/locale/module/keyword 筛选）、编辑、删除恢复基线、并排显示基线原文；覆写 `common.*` 时提示「影响全站所有使用处」并列出受影响模块 | 管理员可完成 V1/V3/V4；`common.*` 有影响面提示 | L |
 | **F10** | 菜单/按钮 key 选择器与渲染 | ① 渲染：`build-menu-routes`、面包屑、标签页统一走 `pickName(item) = item.i18nKey ? t(item.i18nKey) : item.name`；② 选择器：新增 `I18nKeyPicker` 组件，候选集从本地基线枚举（`flattenKeys(zhCN)`，只列 `layout.menu.*` 等白名单 ns），支持搜索/清除，选中即写入 `i18nKey`；③ 菜单/按钮表单接入该组件；④ 补 `layout.menu.*` 一组常用菜单词条（含 en-US） | 切到 en-US 后侧边栏/面包屑/标签页显示英文；`i18nKey` 为空仍显示 `name`；选择器里选不到不存在的 key；覆写该 key 后菜单名同步变化 | M |
 | **F11** | 裸 key 识别 | `web/src/request/business-error.ts`：`^[a-z][a-z0-9]*\.[0-9]{5,}$` 判定为裸 key → 显示通用文案（「系统繁忙，请稍后重试」）+ `console.warn` + 上报；**不做本地化补偿** | 假造一条裸 key 响应，界面上不出现 `auth.10004` | S |
@@ -336,20 +336,21 @@ public interface II18nMessageService {
 | PUT | `/messages` | `I18N_MESSAGE_EDIT` | `{scope, messageKey, locale, content, remark}`；`BACKEND` 校验基线 key 存在 |
 | DELETE | `/messages?scope=&messageKey=&locale=` | `I18N_MESSAGE_EDIT` | 删除覆写，恢复基线 |
 | GET | `/baseline-keys?moduleCode=` | `I18N_MESSAGE_QUERY` | `scope=BACKEND` 的基线 key 与默认文案（读构建期索引） |
-| GET | `/overrides?locale=` | **匿名** | 只返回 `scope=FRONTEND`，按 ns 分组 + `version` |
 | GET | `/internal/backend-overrides?locale=` | **内部签名**（`nebula.internal-auth`） | 服务间专用：供 `-remote` 的 `I18nOverrideProviderImpl` 取 `scope=BACKEND` 覆写；网关 `InternalPathBlockFilter` 直接 404，不对外暴露 |
 
 > **内部前缀是新登记项**：`/api/i18n/internal` 需同步加入 `InternalRequestSigner#isInternalPath` 的前缀集合（出站加签 + 入站校验），以及网关 `InternalPathBlockFilter` 的拦截前缀（参考 `/api/auth/internal`、`/api/storage-internal`、`/api/audit/internal` 三处既有实现）。漏改任一处，要么 `-remote` 拿不到覆写，要么内部接口被网关暴露。
 
-`/overrides` 响应：
+`FRONTEND` 覆写没有独立接口，它搭 `GET /api/frontend/init` 一次下发：
 
 ```json
 {
-  "version": "2026-12-09T13:05:00Z",
-  "locale": "zh-CN",
-  "namespaces": {
-    "common": { "actions": { "delete": "移除" } },
-    "auth":   { "roleManagement": { "title": "岗位管理" } }
+  "frontendConfig": { "...": "..." },
+  "i18n": {
+    "version": "2026-12-09T13:05:00Z",
+    "namespaces": {
+      "common": { "actions": { "delete": "移除" } },
+      "auth":   { "roleManagement": { "title": "岗位管理" } }
+    }
   }
 }
 ```
@@ -409,7 +410,7 @@ public interface II18nMessageService {
 | V3 | 删除覆写恢复出厂 | B13、F9 |
 | V4 | 覆写 `FRONTEND` 的 `layout.headerUser.logout` | B15、F8–F9 |
 | V5 | 两类覆写并存时通道隔离 | B15、B18 |
-| V6 | 保存后当前页签立即变化 | F8、F9（其他页签靠 `version` 比对，不含 SSE） |
+| V6 | 保存后当前页签立即变化 | F8、F9（本页签局部合并 + 回写缓存，其他页签靠下一次 init 的 `version` 比对；不含 SSE/WebSocket/EventSource/轮询） |
 | V7 | 菜单配 `i18nKey` 后切语言生效；未配回退 `name` | B16、F10 |
 | V8 | 删一条词条 → 校验脚本 G1 失败 | B6 |
 | V9 | 只加中文 → 校验脚本 G2 失败 | B6 |
@@ -425,7 +426,7 @@ public interface II18nMessageService {
 |---|---|---|---|
 | D1 | web 端不带 `Accept-Language` | 请求层单测断言请求头存在；切 en-US 后登录失败返回英文 | F4 |
 | D2 | `localeOptions` 被静默丢弃 | `advance-config-data` 单测：`buildGeneralConfigPatch({'frontend.locale-options': '[\"zh-CN\"]'})` 产出数组而非 `undefined` | F6 |
-| D3 | 网关缺 `/api/i18n/**` | 微服务模式下 `GET /api/i18n/overrides` 非 404 | B17 |
+| D3 | 网关缺 `/api/i18n/**` | 微服务模式下 `GET /api/i18n/messages` 非 404 | B17 |
 | D4 | `crypto` bundle 未注册 | 校验脚本 G4 通过；crypto 报错走 properties 而非枚举 | B5 |
 | D5 | 「前端」tab 不渲染 | `getVisibleTabs(buildTabs(dto))` 含「前端」 | F6 |
 | D6 | ≥44 个错误码无词条 | 校验脚本 G1 通过；`en-US` 请求下无中文返回 | B4 + B6 |
@@ -450,7 +451,7 @@ public interface II18nMessageService {
 - **不做翻译工作流**（审校、指派、机翻），只做覆写。
 - **不改错误码编号规则**（`module + code` 保持不变）。
 - **不做覆写版本历史/回滚**，走审计日志。
-- **不做 SSE `i18n:changed`**：仓库只有站内信专用的 `SiteMessageSseConnectionRegistry`，没有通用事件通道；新建通道收益低于成本。改「保存即局部覆盖 + `version` 比对」。
+- **不做 SSE / WebSocket / EventSource / 定时轮询**：仓库只有站内信专用的 `SiteMessageSseConnectionRegistry`，没有通用事件通道，新建通道收益低于成本。改为「**init 下发 + `version` 比对缓存**」：保存/删除后本页签局部合并即生效，其他页签与其他设备靠下一次 init 自然生效，全链路没有任何 i18n 专属探测请求。
 - **不做移动端界面 i18n**：`mobile/src/i18n` 只有 `resolveLocale` / `buildAcceptLanguage` 两个纯函数且已正确发送 `Accept-Language`，本次仅保证协议与类型就位。
 - **不纳入校验注解中文 message**：波及全仓 `model/req`，与主线正交，单独立项。
 - **不为旧数据 / 旧前端保留兼容分支**：契约一次性收紧；菜单/按钮 `i18n_key` 为空即保持现状，因此不需要迁移脚本，也不做双来源回退。

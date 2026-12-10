@@ -254,7 +254,7 @@ export function CustomerDetailPage() {
 
 - 调用点写完整点分路径，`t` 由 `toI18nKey` 按首段路由到真实 namespace，调用方不需要感知 ns 参数；
 - 新增模块 = 新增一个 ns（词表文件 + `NEBULA_I18N_NAMESPACES` 登记），不往既有 ns 里塞别人的文案；
-- `module_code` 与 ns 一致：`sys_i18n_message` 中 `scope=FRONTEND` 的行按首段拆分后分组下发（`GET /api/i18n/overrides`），管理页也按 ns 筛选；
+- `module_code` 与 ns 一致：`sys_i18n_message` 中 `scope=FRONTEND` 的行按首段拆分后分组，随 `GET /api/frontend/init` 的 `i18n` 节点一次下发（前端启动与登录/登出/切语言/切租户各一次 init），管理页也按 ns 筛选；
 - 运行期覆写在本地基线之上按 ns 深合并（`i18next.addResourceBundle(..., deep, overwrite)`），`version` 未变时不重复覆盖，避免闪烁。**基线永远来自本地词表**，管理页展示「基线原文」读的是 `nebulaI18nResources` 而不是 `i18n.t`，否则会把覆写值当成基线。
 
 ### 6.2 `common` 全局词条收录三规则
