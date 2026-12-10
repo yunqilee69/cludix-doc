@@ -108,6 +108,8 @@ unzip -p ~/.m2/repository/cn/cloudomni/nebula-base-common/<version>/nebula-base-
 
 内网项目要「第一时间拿到最新快照」，需要同时满足三件事：**依赖写快照版本、仓库指向 maven-public、每次构建强制更新快照**。
 
+> 内网构建机已经内置统一配置：`settings.xml` 放在构建机的 `/app/jenkins/m2/settings.xml`（容器内 `/m2/settings.xml`），内容就是下面这份（mirror + snapshot 仓库 + 关闭 http 拦截）。构建命令带上 `-s /m2/settings.xml` 即可，不需要每个项目各写一份。
+
 ### 1. settings.xml 加仓库
 
 ```xml
@@ -180,7 +182,23 @@ Maven 默认按天检查快照更新，Jenkins 复用本地仓库时会拿到旧
 - 构建命令加 `-U`（推荐，最直接）；
 - 或依赖上面的 `updatePolicy=always`。
 
-### 4. 生产/发布请切回正式版
+### 4. 内网 Jenkins 下游流水线
+
+下游工程的 Maven 步骤统一加 settings 与强制刷新：
+
+```bash
+mvn -B -s /m2/settings.xml -U package
+```
+
+需要临时构建最新快照时，用参数覆盖版本，不必改 pom：
+
+```bash
+mvn -B -s /m2/settings.xml -U -Dnebula.version=0.4.0-SNAPSHOT package
+```
+
+（内网 `OmniMart-生产环境` 流水线已接入 `-s /m2/settings.xml -U`，并新增 `NEBULA_VERSION` 参数：留空用 pom 里的正式版本，填 `0.4.0-SNAPSHOT` 即构建最新快照。）
+
+### 5. 生产/发布请切回正式版
 
 快照只用于联调。生成生产制品、对外交付、打 tag 时，`nebula.version` 必须是已发布到 Central 的正式版本号；**fork 模板仓 `backend/pom.xml` 永远停在正式版**，这条由 `scripts/set-version.sh` 保证。
 
