@@ -73,6 +73,9 @@ format: md
 
 ### Fixed
 
+- `nebula-param` / `nebula-storage`：**修掉两处让默认构建全红的缺陷**（此前发布流水线用 `-DskipTests` 绕开，快照通道恢复"测试不过不发布"后暴露）。
+  - `param`：`GeneralConfigController` 注入的是 Jackson 2 的 `com.fasterxml.jackson.databind.ObjectMapper`，而 Spring Boot 4 只装配 Jackson 3（`tools.jackson`），应用上下文启动即失败（`NoSuchBeanDefinitionException`），`SystemParamIntegrationTest` 3 个用例全红。新增 `ParamJacksonAutoConfiguration` 按需补一个 Jackson 2 实例，做法与 `nebula-frontend` 的 `FrontendJacksonConfiguration` 一致；对外 REST 序列化仍由 Jackson 3 承担。
+  - `storage`：`applyFileChanges(additions, fileIds)`（按 fileId 释放、不声明归属）把绑定落库用的 `__unbound__` 占位当成了"声明归属"传给释放逻辑，任何已绑定文件都会被判 `SOURCE_MISMATCH`（`shouldReleaseSharedContentOnlyAfterLastReference` / `shouldTreatRepeatedReleaseAsNotFound` 等用例红）。释放逻辑现在只在调用方真的声明了归属时才校验 source；同批把分片上传用例的分片内容补足到声明的 10MB（原先声明 10MB 只传 10 字节，命中 `24039` 大小校验）。
 - `nebula-base-web` / `web` / `nebula-frontend` / `nebula-gateway-service`：**i18n 链路上暴露的 6 个缺陷一并修掉**。
   - **浏览器端请求从不带 `Accept-Language`**：`create-request-client.ts` 只设 `Authorization` / `X-Tenant-Code` / `X-Client-Type`，后端 i18n 对 web 端恒返回中文，整条链路在浏览器上等于没生效。改为请求拦截器每次从 `locale-store` 取值写 `Accept-Language`（含 token 刷新后的重试请求），并补请求层单测。
   - **`localeOptions` 被静默丢弃**：「高级配置」的 `assignConfigValue` 只有 boolean / number / string 分支且无 `default`，数组类型的可选语言列表保存后不生效也不报错。补数组分支（编辑框支持逗号分隔或 JSON 数组）并加单测。
