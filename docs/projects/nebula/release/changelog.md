@@ -22,6 +22,13 @@ format: md
 
 ### Added
 
+- 构建 / 发布：**新增内网私服快照通道，日常构建不再消耗 Maven Central 发布额度**。主干版本切到 `0.4.0-SNAPSHOT`，由内网 Jenkins 的 `nebula-snapshot` 流水线（仓库根 `Jenkinsfile`）在 master 推送后构建并发布到 Nexus `maven-snapshots`；正式版仍由 `v*` 标签触发 `release.yml` 发到 Central。根 `pom.xml` 与 `nebula-dependency` 同步改造：
+  - `maven-deploy-plugin` 的 skip 从字面量 `true` 改为 `${maven.deploy.skip}`——字面量写法无法被 `-Dmaven.deploy.skip=false` 覆盖，私服通道会静默失效；
+  - `central-publishing-maven-plugin` 从主 build 移入 `release` profile。它带 `extensions=true`，一旦出现在生效模型里，`DeployLifecycleParticipant` 就会清掉 `default-deploy` 绑定并注入 `publish`，放在主 build 时即使 `skip=false` + 配好 `distributionManagement` 也发不出任何文件（已实测）；
+  - 新增 `private-deploy` profile 承载 `distributionManagement`，只配 `snapshotRepository`（正式版本号误跑会快速失败），URL 由 `-Dnexus.snapshot.url` 注入，公开仓库里不出现任何内网地址；
+  - 每个 jar 的 `MANIFEST.MF` 增加 `Nebula-Version` / `Nebula-Build-Commit`，快照可以反查构建提交（快照内容随时间变化，没有这个标记无法定位问题版本）；
+  - `release.yml` 增加快照版本守卫，`-SNAPSHOT` 直接失败并提示走内网流水线。
+  - 接入方式、消费端 settings 与排障见 [`artifact-repositories.md`](./artifact-repositories.md)。
 - `nebula-frontend` / `nebula-base-web` / `nebula-auth` / `web` / `docs/sql`：**文案从代码变成数据——国际化运行期改造**。四条链路互不加载对方资源：后端错误消息（classpath bundle + `sys_i18n_message.scope=BACKEND`）、前端界面文案（`web/src/i18n/locales/*` + `scope=FRONTEND`）、平台语言参数（`frontend.*`）、菜单/按钮名称（`i18n_key`）。
   - **新表 `sys_i18n_message`**（`tenant_id + scope + message_key + locale` 唯一键，`scope` 取 `FRONTEND` / `BACKEND`，`module_code` 对 `BACKEND` 是后端模块名、对 `FRONTEND` 是前端 namespace），归属 `nebula-frontend`、沿用 `sys_` 系统级前缀；只存差异、**不 seed 全量**，读不到即走基线，因此不需要 `TenantDataProvisioner`。
   - **`FRONTEND` 覆写没有独立接口**：它随既有匿名端点 `GET /api/frontend/init` 的 `i18n` 节点（`{ version, namespaces }`）一次下发，前端启动时先同步套用 localStorage 缓存，init 返回后比对 `version`，变化才按 namespace 深合并并回写缓存；文案管理页保存/删除后本页签局部合并即生效，其他页签与其他设备靠下一次 init 自然生效（不引入 SSE / WebSocket / EventSource / 定时轮询，也没有 i18n 专属探测请求）。

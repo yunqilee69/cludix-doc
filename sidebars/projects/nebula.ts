@@ -269,6 +269,7 @@ const nebulaSidebar: SidebarConfig = [
           id: 'projects/nebula/release/index',
         },
         items: [
+          'projects/nebula/release/artifact-repositories',
           'projects/nebula/release/maven-central-publish',
           'projects/nebula/release/changelog',
         ],
