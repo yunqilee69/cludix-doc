@@ -125,6 +125,17 @@ const nebulaSidebar: SidebarConfig = [
           'projects/nebula/notify/template-reference',
         ],
       },
+      {
+        type: 'category',
+        label: 'Scheduler 模块',
+        link: {
+          type: 'doc',
+          id: 'projects/nebula/scheduler/index',
+        },
+        items: [
+          'projects/nebula/scheduler/index',
+        ],
+      },
     ],
   },
   {
