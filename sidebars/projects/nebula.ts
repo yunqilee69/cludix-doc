@@ -268,9 +268,15 @@ const nebulaSidebar: SidebarConfig = [
         label: 'Notify 数据表',
       },
       {
-        type: 'doc',
-        id: 'projects/nebula/spec/index',
+        type: 'category',
         label: '规范说明',
+        link: {
+          type: 'doc',
+          id: 'projects/nebula/spec/index',
+        },
+        items: [
+          'projects/nebula/spec/quality-coverage',
+        ],
       },
       {
         type: 'category',
