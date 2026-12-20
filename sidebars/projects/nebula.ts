@@ -163,7 +163,11 @@ const nebulaSidebar: SidebarConfig = [
       'projects/nebula/tenant/design-and-implementation',
       'projects/nebula/tenant/business-capabilities',
       'projects/nebula/tenant/usage-guide',
-      'projects/nebula/tenant/configuration',
+      {
+        type: 'doc',
+        id: 'projects/nebula/tenant/configuration',
+        label: '多租户配置与升级',
+      },
       'projects/nebula/tenant/ddl',
     ],
   },
