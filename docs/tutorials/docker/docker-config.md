@@ -102,7 +102,7 @@ sudo systemctl restart docker
 ### 3.3 拉取自建仓库镜像
 
 ```bash
-docker pull 192.168.100.100:80/sirmapp/mind-backend-test:latest
+docker pull 192.168.100.100:80/cloudomni/nebula-backend:latest
 ```
 
 :::warning
