@@ -133,7 +133,58 @@ docker pull 192.168.100.100:80/sirmapp/mind-backend-test:latest
 - `insecure-registries`：允许 HTTP 访问的仓库地址
 - `log-driver` / `log-opts`：容器日志配置，避免日志文件无限增长
 
+### 4.1 `log-driver` 和 `log-opts` 是什么
+
+这里的配置键是单数形式 **`log-driver`**，不是 `logs-driver`。
+
+`log-driver` 用于指定 Docker 容器 stdout/stderr 日志的收集方式，`log-opts` 用于给该日志驱动传递参数。它们配置在 Docker daemon 级别，作为**新创建容器的默认值**，不会自动修改已经存在的容器。
+
+示例中的配置表示：
+
+- 使用 `json-file` 驱动，把每个容器的日志以 JSON 行格式写入 Docker 数据目录；
+- 单个日志文件达到 `100m` 后轮转；
+- 最多保留 `3` 个轮转文件，避免日志持续增长占满磁盘。
+
+常用验证命令：
+
+```bash
+# 查看 Docker daemon 默认日志驱动
+docker info --format '{{.LoggingDriver}}'
+
+# 查看某个容器实际使用的日志驱动
+docker inspect -f '{{.HostConfig.LogConfig.Type}}' <container>
+```
+
+注意事项：
+
+- 修改 `daemon.json` 后需要重启 Docker；已经创建的容器仍使用原来的日志驱动，需重新创建容器才能继承新默认值。
+- `json-file` 与 `docker logs` 兼容性最好，但应配置 `max-size` 和 `max-file`；生产环境也可以评估 `local`、`journald` 或集中式日志驱动。
+- 如果使用 `local`、`journald`、syslog 等驱动，日志的存储位置和 `docker logs` 支持情况会不同，不能再按 `json-file` 文件路径排查日志。
+- 单个容器可以用 `docker run --log-driver` 覆盖 daemon 默认值，Compose 可以使用 `logging.driver` 和 `logging.options` 覆盖。
+
+Compose 服务级配置示例：
+
+```yaml
+services:
+  app:
+    image: nginx:alpine
+    logging:
+      driver: json-file
+      options:
+        max-size: "100m"
+        max-file: "3"
+```
+
+修改配置前建议先备份并校验 JSON：
+
+```bash
+sudo cp /etc/docker/daemon.json /etc/docker/daemon.json.bak
+sudo jq empty /etc/docker/daemon.json
+docker compose config
+```
+
 ## 5. 相关文档
 
 - [Debian 系统安装 Docker](./install-docker/)
 - [Debian 13 离线安装 Docker](./install-docker/Debian13离线安装Docker)
+- [Docker 数据存储与迁移](./Docker数据存储与迁移)

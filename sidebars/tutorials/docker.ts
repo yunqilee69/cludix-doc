@@ -13,6 +13,11 @@ const dockerSidebar: SidebarConfig = [
   },
   {
     type: 'doc',
+    id: 'tutorials/docker/Docker数据存储与迁移',
+    label: 'Docker 数据存储与迁移',
+  },
+  {
+    type: 'doc',
     id: 'tutorials/docker/容器挂载权限',
     label: '容器挂载目录权限',
   },
