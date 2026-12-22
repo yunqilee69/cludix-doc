@@ -121,6 +121,8 @@ const nebulaSidebar: SidebarConfig = [
         items: [
           'projects/nebula/notify/overview',
           'projects/nebula/notify/business-capabilities',
+          'projects/nebula/notify/domain-language',
+          'projects/nebula/notify/delivery-design',
           'projects/nebula/notify/usage-guide',
           'projects/nebula/notify/template-reference',
         ],
