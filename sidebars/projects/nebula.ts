@@ -164,7 +164,11 @@ const nebulaSidebar: SidebarConfig = [
       'projects/nebula/tenant/overview',
       'projects/nebula/tenant/design-and-implementation',
       'projects/nebula/tenant/business-capabilities',
-      'projects/nebula/tenant/usage-guide',
+      {
+        type: 'doc',
+        id: 'projects/nebula/tenant/usage-guide',
+        label: '接入指南与登录接口',
+      },
       {
         type: 'doc',
         id: 'projects/nebula/tenant/configuration',
@@ -294,7 +298,11 @@ const nebulaSidebar: SidebarConfig = [
         items: [
           'projects/nebula/release/artifact-repositories',
           'projects/nebula/release/maven-central-publish',
-          'projects/nebula/release/changelog',
+          {
+            type: 'doc',
+            id: 'projects/nebula/release/changelog',
+            label: '变更记录与升级注意',
+          },
         ],
       },
     ],
