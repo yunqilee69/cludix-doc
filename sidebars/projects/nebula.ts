@@ -125,6 +125,7 @@ const nebulaSidebar: SidebarConfig = [
           'projects/nebula/notify/delivery-design',
           'projects/nebula/notify/usage-guide',
           'projects/nebula/notify/template-reference',
+          'projects/nebula/notify/code-alignment',
         ],
       },
       {
