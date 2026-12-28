@@ -28,6 +28,7 @@ date: 2026-06-17 11:29
 | [Nginx](./Nginx部署) | 反向代理与静态资源服务 |
 | [NewAPI](./NewAPI部署) | 大模型统一网关 |
 | [Bifrost](./Bifrost部署) | AI 网关 |
+| [CLIProxyAPI](./CLIProxyAPI部署) | 多提供商兼容 API 代理，包含动态插件启用与验证 |
 
 ## 运维工具
 

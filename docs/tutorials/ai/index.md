@@ -13,7 +13,7 @@ tags: [ai, agent, tutorial]
 - **concepts**：RAG 检索增强生成、Agent 分类、执行循环、tool calling、context 与 memory
 - **frameworks**：Java 框架对比（Spring AI / Spring AI Alibaba / LangChain4j / 裸调自建），附 Python 生态对照
 - **harness**：工程实践——harness 设计原则、Coding Agent 拆解、编排框架机制
-- **applications**：AI 应用——OpenClaw 等 AI 应用的安装与配置
+- **applications**：AI 应用——OpenClaw、CLIProxyAPI 等应用与模型接入服务的介绍和配置
 - **tools**：AI 开发工具——OpenCode 等 AI 编码/开发工具的使用与配置
 - **后续扩展**：微调与评估等主题，落地时新增子目录
 
@@ -52,6 +52,7 @@ tags: [ai, agent, tutorial]
 | 文档 | 说明 | 状态 |
 | --- | --- | --- |
 | [OpenClaw 安装与基础配置](./applications/openclaw/) | npm 安装 OpenClaw 与 Gateway、Docker 运行 Agent 隔离、初始化注意事项 | ✅ 已落地 |
+| [CLIProxyAPI](./applications/cliproxyapi/) | 多提供商 API 代理、OAuth 与 API Key 接入、动态插件机制及客户端配置 | ✅ 已落地 |
 | [OmniGate](../../projects/omnigate/) | OpenAI 兼容的本地 AI 网关：多提供方聚合、虚拟密钥、MCP 网关 | ✅ 已落地（项目文档） |
 
 ### tools（AI 开发工具）

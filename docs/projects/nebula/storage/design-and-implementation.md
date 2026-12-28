@@ -382,7 +382,7 @@ storage 模块把二进制内容存储抽象为两层。
 
 `filename` 有值 ⇒ `attachment`（下载）；为空 ⇒ `inline`（预览）。direct 有效期由 `storage.download.direct.expire-seconds` 决定；CDN 签名有效期由 `storage.download.cdn.expire-seconds` 控制。预签名 URL 属于凭据，只回传给调用方，不写日志与审计。CDN 模式传入自定义 `filename` 明确失败。
 
-腾讯 CDN Type A：MD5(UTF-8(`{path}-{timestamp}-{rand}-0-{key}`))，rand 为 0–100 位字母数字、key 6–40 字符；腾讯 CDN 配置 TTL 最大 630720000 秒。阿里 CDN Type A 使用同类串，rand 推荐无连字符 UUID、key 6–128 字符；阿里边缘 TTL 范围 1–31536000 秒。应用侧可选择较短签发期限；云侧 CDN TTL/鉴权策略仍须运维配置。算法来源与细节见[官方签名研究](../../../../plan/storage-cdn-signing-research.md)。
+腾讯 CDN Type A：MD5(UTF-8(`{path}-{timestamp}-{rand}-0-{key}`))，rand 为 0–100 位字母数字、key 6–40 字符；腾讯 CDN 配置 TTL 最大 630720000 秒。阿里 CDN Type A 使用同类串，rand 推荐无连字符 UUID、key 6–128 字符；阿里边缘 TTL 范围 1–31536000 秒。应用侧可选择较短签发期限；云侧 CDN TTL/鉴权策略仍须运维配置。原项目研究文件路径为 `plan/storage-cdn-signing-research.md`。
 
 ---
 

@@ -17,7 +17,7 @@ title: 规范与自动化检查覆盖矩阵
 | Web ESLint | `react-hooks/rules-of-hooks`、`react-hooks/exhaustive-deps` | `web/src/**/*.{ts,tsx}` 的 Hooks 调用位置和依赖数组完整性 |
 | Mobile ESLint | `react-hooks/rules-of-hooks`、`react-hooks/exhaustive-deps`、`no-console`（warning） | `mobile/src/**/*.{ts,tsx}` 的 Hooks 调用位置、依赖数组完整性与 `console` 调用；`no-console` 仅为 warning，诊断 logger 有明确例外 |
 
-Java 规则只扫描生产源码 `src/main/java` 与生产编译产物，测试源码（`src/test/java`）不在自动扫描范围，仍须按 `docs/spec/11-development.md` 人工评审。统一入口是 [`scripts/quality-check.sh`](../../../../scripts/quality-check.sh)。它会继续执行各端检查并生成汇总报告：静态规则 error 级违规为 `failed`，warning 计入报告但不阻塞该端；构建、报告解析或检查器异常为 `tool-error`；无生产源码的模块为 `EMPTY`，不视为失败。主仓当前已清空 Java 行宽和通配符导入的存量违规，严格门禁应保持 `passed`；一旦重新出现违规即为本次变更引入的缺陷，须修复而不是用 `reportOnly` 隐藏。
+Java 规则只扫描生产源码 `src/main/java` 与生产编译产物，测试源码（`src/test/java`）不在自动扫描范围，仍须按 `docs/spec/11-development.md` 人工评审。统一入口是主仓库中的脚本 `scripts/quality-check.sh`。它会继续执行各端检查并生成汇总报告：静态规则 error 级违规为 `failed`，warning 计入报告但不阻塞该端；构建、报告解析或检查器异常为 `tool-error`；无生产源码的模块为 `EMPTY`，不视为失败。主仓当前已清空 Java 行宽和通配符导入的存量违规，严格门禁应保持 `passed`；一旦重新出现违规即为本次变更引入的缺陷，须修复而不是用 `reportOnly` 隐藏。
 
 ## 按规范文件的覆盖边界
 

@@ -40,6 +40,11 @@ const aiSidebar: SidebarConfig = [
         id: 'tutorials/ai/applications/openclaw/index',
         label: 'OpenClaw',
       },
+      {
+        type: 'doc',
+        id: 'tutorials/ai/applications/cliproxyapi/index',
+        label: 'CLIProxyAPI',
+      },
     ],
   },
   {

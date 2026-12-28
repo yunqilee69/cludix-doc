@@ -466,7 +466,7 @@ i18next.t(rest.join('.'), { ns });        // → i18next.t('roleManagement.title
 | `common.status.disabled` | 禁用 | Disabled |
 | `common.yes` / `common.no` | 是 / 否 | Yes / No |
 | `common.empty` | 暂无数据 | No data |
-| `common.pagination.total` | 共 {{total}} 条 | Total: {{total}} |
+| `common.pagination.total` | 共 `{{total}}` 条 | Total: `{{total}}` |
 
 `common` 现已存在 `actions.confirm` / `actions.cancel` / `pagination.total` 等条目，属于同一思路的延续，本次是把清单补齐并确立规则。
 

@@ -56,6 +56,11 @@ const dockerSidebar: SidebarConfig = [
       },
       {
         type: 'doc',
+        id: 'tutorials/docker/deployments/CLIProxyAPI部署',
+        label: 'CLIProxyAPI（启用插件）',
+      },
+      {
+        type: 'doc',
         id: 'tutorials/docker/deployments/DeerFlow部署',
         label: 'DeerFlow',
       },
