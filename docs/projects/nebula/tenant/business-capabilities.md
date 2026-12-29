@@ -65,7 +65,7 @@
 
 当前登录使用全局 person 身份：密码通过 `/api/auth/login` 验证全局用户名；个人手机/邮箱验证码分别通过 `/api/auth/phone-login`、`/api/auth/email-login` 验证已确认的全局联系方式。`auth_user` 的租户本地密码或工作联系方式不是这些登录接口的凭证。全局 person 与当前企业存在有效 `ACTIVE` 关联时，服务端才可签发该企业会话。
 
-历史 `bindingRequired` / `bindingTicket` 挑战及 `CREATE_NEW`、`BIND_EXISTING` 登录后建链流程不属于当前登录契约。没有有效关联时，显式目标登录失败；无显式目标时按全局身份规范返回受限个人会话或租户选择结果，不以旧绑定挑战作为登录降级。邀请承接和受控认领须走各自独立的流程。原项目规范文件路径为 `spec/12-global-identity.md`。
+历史 `bindingRequired` / `bindingTicket` 挑战及 `CREATE_NEW`、`BIND_EXISTING` 登录后建链流程不属于当前登录契约。没有有效关联时，显式目标登录失败；无显式目标时按全局身份规范返回受限个人会话或租户选择结果，不以旧绑定挑战作为登录降级。邀请承接和受控认领须走各自独立的流程，详见[全局身份规范](../../../spec/12-global-identity.md)。
 
 关联的 `PENDING`、`REVOKED` 和 `ACTIVE` 状态仍决定企业登录资格；待审批或已撤销关联不能签发企业会话。管理员关联管理能力应以当前实现和规范列明的独立接口为准，不要把历史登录绑定页面当作现行能力。
 

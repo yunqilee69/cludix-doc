@@ -141,7 +141,7 @@ storage 模块最关键的实现设计，是把上传拆成两个阶段。
 
 1. 读取上传任务
 2. 把任务状态更新为 `UPLOADING`
-3. 读取分片字节并计算 MD5
+3. 读取分片字节并计算 SHA-256
 4. 查询当前分片是否已存在
 5. 如果已存在且哈希不一致，则报错
 6. 如果不存在，则写入 temp part 区
@@ -151,6 +151,8 @@ storage 模块最关键的实现设计，是把上传拆成两个阶段。
 
 - 分片上传具备幂等保护
 - 通过 `partHash` 做内容一致性校验；如果调用方传入 `partHash`，服务端会在首传和重复上传时都要求它与实际内容一致
+
+内容摘要统一使用 64 位小写十六进制 SHA-256：分片 `partHash` 与完整文件 `fileHash` 均遵循这一约定。CDN URL 签名仍按云厂商协议使用各自的摘要算法，不属于内容摘要规则。
 
 ### 4.3 完成上传任务
 
@@ -382,7 +384,7 @@ storage 模块把二进制内容存储抽象为两层。
 
 `filename` 有值 ⇒ `attachment`（下载）；为空 ⇒ `inline`（预览）。direct 有效期由 `storage.download.direct.expire-seconds` 决定；CDN 签名有效期由 `storage.download.cdn.expire-seconds` 控制。预签名 URL 属于凭据，只回传给调用方，不写日志与审计。CDN 模式传入自定义 `filename` 明确失败。
 
-腾讯 CDN Type A：MD5(UTF-8(`{path}-{timestamp}-{rand}-0-{key}`))，rand 为 0–100 位字母数字、key 6–40 字符；腾讯 CDN 配置 TTL 最大 630720000 秒。阿里 CDN Type A 使用同类串，rand 推荐无连字符 UUID、key 6–128 字符；阿里边缘 TTL 范围 1–31536000 秒。应用侧可选择较短签发期限；云侧 CDN TTL/鉴权策略仍须运维配置。原项目研究文件路径为 `plan/storage-cdn-signing-research.md`。
+腾讯 CDN Type A：MD5(UTF-8(`{path}-{timestamp}-{rand}-0-{key}`))，rand 为 0–100 位字母数字、key 6–40 字符；腾讯 CDN 配置 TTL 最大 630720000 秒。阿里 CDN Type A 使用同类串，rand 推荐无连字符 UUID、key 6–128 字符；阿里边缘 TTL 范围 1–31536000 秒。应用侧可选择较短签发期限；云侧 CDN TTL/鉴权策略仍须运维配置。算法来源与细节见[官方签名研究](../../../../plan/storage-cdn-signing-research.md)。
 
 ---
 
