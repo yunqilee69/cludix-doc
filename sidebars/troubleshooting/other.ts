@@ -16,6 +16,11 @@ const troubleshootingOtherSidebar: SidebarConfig = [
     id: 'troubleshooting/other/Codex中Node与Java命令找不到',
     label: 'Codex 中 Node 与 Java 命令找不到',
   },
+  {
+    type: 'doc',
+    id: 'troubleshooting/other/Fedora关闭zram改用磁盘swapfile',
+    label: 'Fedora 关闭 zram 改用磁盘 swapfile 调优',
+  },
 ];
 
 export default troubleshootingOtherSidebar;
